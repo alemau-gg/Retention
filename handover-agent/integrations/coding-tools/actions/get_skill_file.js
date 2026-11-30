@@ -10,12 +10,7 @@ const ALLOWED_EXTENSIONS = new Set([
   '.yml', '.toml', '.csv', '.xml', '.xsd', '.html', '.css', '.svg',
 ]);
 
-function safeError(value) {
-  return String(value).replace(
-    /((?:api[_-]?key|authorization|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*)(["']?)[^,\s"']+/gi,
-    '$1$2[redacted]',
-  ).slice(0, MAX_ERROR_LENGTH);
-}
+function safeError(_value) { return 'Provider details suppressed to protect credentials'; }
 
 if (typeof skillId !== 'string' || !UUID_RE.test(skillId)) {
   throw new Error('Skill ID must be a UUID');
@@ -41,17 +36,7 @@ if (!ALLOWED_EXTENSIONS.has(extension)) {
   throw new Error(`Skill file extension is not readable; allowed extensions: ${[...ALLOWED_EXTENSIONS].join(', ')}`);
 }
 
-function formatError(response) {
-  const json = response.json;
-  if (!json) return safeError(response.text || response.error || 'Langdock returned an error');
-  if (Array.isArray(json.errors)) {
-    const details = json.errors.map((error) => safeError(error?.message)).filter(Boolean).join(', ');
-    if (details) return details;
-  }
-  const detail = json.message || json.error;
-  if (typeof detail === 'string') return safeError(detail);
-  return 'Langdock returned an error without a message';
-}
+function formatError(_response) { return 'Provider details suppressed to protect credentials'; }
 
 function utf8ByteLength(value) {
   let bytes = 0;
@@ -66,17 +51,18 @@ function utf8ByteLength(value) {
   return bytes;
 }
 
-const response = await ld.request({
+let response;
+try { response = await ld.request({
   url: `${baseUrl}/skills/v1/${encodeURIComponent(skillId)}/files?path=${encodeURIComponent(path)}`,
   method: 'GET',
   headers: {
     Authorization: `Bearer ${data.auth.apiKey}`,
     'Content-Type': 'application/json',
   },
-});
+}); } catch (_error) { throw new Error('Read failed; provider details suppressed'); }
 
-if (response.status !== 200) {
-  throw new Error(`Failed to get skill file (${response.status}): ${formatError(response)}`);
+if (!response || response.status !== 200) {
+  throw new Error(`Failed to get skill file (${Number.isInteger(response?.status) ? response.status : 'unknown'}): ${formatError(response)}`);
 }
 
 const file = response.json;

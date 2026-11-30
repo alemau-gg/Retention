@@ -35,8 +35,13 @@ integration is separate and is not the promotion mechanism.
    changing ETS, since the same assets may affect Prod. If complete permitted
    comparison is unavailable, stop for human comparison rather than guessing. Some
    coding-tool reads bound or project fields, clip text, or default missing
-   arrays to empty without a complete truncation signal; independently prove
-   source and target completeness. If that is impossible, stop.
+   arrays to empty without a complete truncation signal. In the revised
+   `get_skill` and `get_agent`, a missing or non-array collection is `null`,
+   with its `Available` flag `false` and `Truncated` flag `null` (`fileCount`
+   is also `null`); an explicit empty array reports `[]`, `Available: true`
+   and `Truncated: false`. This distinction is not proof the API returned a
+   complete projection. Independently prove source and target completeness;
+   if that is impossible, stop.
 2. **Propose and confirm an edit:** Present exact assets, planned diff, version,
    dependency/blast radius, testing, verification and reversal. Wait for explicit
    confirmation in the current conversation. Silence, investigation requests or
@@ -51,7 +56,7 @@ integration is separate and is not the promotion mechanism.
    write the approved updates via `update_action`, then verify on a fresh Dev
    fetch. Stop on any blocker or partial write even if proposals were returned;
    `sync_helpers` and `verify_helpers` do not enforce environment identity. Read back complete fields:
-   `update_action`'s own readback does not establish full-field equality. Verify
+   the revised `update_action` compares action identity, scalars and supported input-field semantics (including provided field/option IDs), but cannot establish upstream API completeness. Independently re-read intended fields. If it returns `success: false` or an uncertain outcome, stop and inspect before retrying; the returned rollback payload is not an automatic rollback. Verify
    action inventory independently; helper verification compares existing helpers
    within that backend and is not proof that actions are present or a release
    succeeded. Do not use these Dev-only checks against ETS or Prod. Give the
@@ -154,7 +159,7 @@ attachment, permissions or connection reachability.
 
 | Action | Use and boundary |
 |---|---|
-| `update_action` | Confirmed Dev-only ordinary action edit. The administrator-configured `devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` must all be valid and pairwise distinct; the requested `integrationId` must match `devIntegrationId`. Verify these bindings independently; the guard cannot prove workspace identity. It reads the current action and preserves omitted fields; `inputFields` replaces the full list. Re-read and compare full stored fields; do not rely on its ID-only verification. |
+| `update_action` | Confirmed Dev-only ordinary action edit. The administrator-configured `devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` must all be valid and pairwise distinct; the requested `integrationId` must match `devIntegrationId`. Verify these bindings independently; the guard cannot prove workspace identity. It rejects incomplete or unsupported source/intended definitions before writing; omitted values are retained and `inputFields` replaces the full list. It compares stored identity, scalars and supported input-field semantics after writing, including provided field/option IDs. On write or readback failure or mismatch it returns `success: false`, phase, uncertain outcome and rollback payload; stop and inspect before retrying. Re-read intended fields independently: its checks cannot prove the live API projection is complete. |
 | `sync_helpers` | Dev-only read/proposal based on `get_runtime_state`; it may return proposed updates alongside blockers. Stop on blockers and review every patch before confirmed writes. |
 | `verify_helpers` | Dev-only fresh within-backend helper consistency check. Exact helper text is compared after replacing the first matched `ACTION_SLUG`; whitespace and line endings are not normalized. It does not check required helper methods or manifest/input/auth contracts, and does not prove inventory completeness or release success; check them independently. |
 | `promote_to_staging` | Historical slug for selected-action promotion; see invocation below. Native confirmation and all gates above still apply. Target-only actions are retained; stop and inspect on partial failure or mismatch. |

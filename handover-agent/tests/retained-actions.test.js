@@ -113,7 +113,12 @@ test('Dev action update reports verification failure after a successful write', 
     if (req.method === 'PUT') return { status: 204 };
     return { status: 503, json: { message: 'unavailable' } };
   };
-  await assert.rejects(runAction('update_action', { integrationId, actionId: otherId, code: 'return 2;' }, request), /updated but could not be verified/i);
+  const result = await runAction('update_action', { integrationId, actionId: otherId, code: 'return 2;' }, request);
+  assert.equal(result.success, false);
+  assert.equal(result.phase, 'verification');
+  assert.equal(result.outcome, 'uncertain');
+  assert.equal(result.rollbackPayload.code, code('save_answer'));
+  assert.match(result.message, /could not be verified/i);
   assert.equal(count, 3);
 });
 
