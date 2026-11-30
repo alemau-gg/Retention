@@ -38,7 +38,7 @@
     {
       "slug": "targetEnvironment",
       "label": "Target environment",
-      "description": "Inspect: Dev, Early Test Series or Production; prepare/publish: Early Test Series or Production. Must match trusted environment binding.",
+      "description": "Inspect: Dev, Early Test Series or Production; prepare/publish: Early Test Series or Production. Independently verify the target.",
       "placeholder": null,
       "type": "SELECT",
       "required": true,
@@ -64,7 +64,7 @@
     {
       "slug": "targetAgentId",
       "label": "Target agent ID",
-      "description": "UUID matching the target environment binding.",
+      "description": "UUID of the independently reviewed target agent.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,

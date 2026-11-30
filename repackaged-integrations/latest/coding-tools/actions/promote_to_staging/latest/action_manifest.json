@@ -1,7 +1,7 @@
 {
   "slug": "promote_to_staging",
   "name": "Promote selected integration actions",
-  "description": "Transfers selected verified source action content to the configured Early Test or Production target without deleting target-only actions. Requires an independently reviewed target snapshot and source digests. Native confirmation is required for every execution; Production also requires recorded Early Test acceptance. Payload fidelity and live permissions must be verified before use. Updates replace complete target input-field schemas but refuse to write if a target-only field or option would be removed. Separately approved manual handling is needed for intended deletions.",
+  "description": "Transfers selected verified source action content to the selected Early Test or Production target without deleting target-only actions. Requires an independently reviewed target snapshot and source digests. Native confirmation is required for every execution; Production also requires recorded Early Test acceptance. Payload fidelity and live permissions must be verified before use. Updates replace complete target input-field schemas but refuse to write if a target-only field or option would be removed. Separately approved manual handling is needed for intended deletions.",
   "activeLabel": "Promoting selected actions",
   "doneLabel": "Action transfer finished; inspect result",
   "failedLabel": "Action transfer failed",
@@ -34,7 +34,7 @@
     {
       "slug": "sourceIntegrationId",
       "label": "Source integration ID",
-      "description": "UUID of configured source integration.",
+      "description": "UUID of the independently verified source integration.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
@@ -73,7 +73,7 @@
     {
       "slug": "targetEnvironment",
       "label": "Target environment",
-      "description": "Must match the administrator-configured target ID.",
+      "description": "Intended target: Early Test Series or Production. Independently verify the selected resource and shared consumers.",
       "placeholder": null,
       "type": "SELECT",
       "required": true,
@@ -95,7 +95,7 @@
     {
       "slug": "targetIntegrationId",
       "label": "Target integration ID",
-      "description": "UUID matching the configured target environment.",
+      "description": "UUID of the reviewed target integration; independently verify environment and shared-consumer impact.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,

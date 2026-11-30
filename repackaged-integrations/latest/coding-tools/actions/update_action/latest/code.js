@@ -7,10 +7,7 @@ const fieldKeys = ['slug','label','type','description','placeholder','required',
 const fieldMetadata = ['id','createdAt','updatedAt','actionId'];
 const optionMetadata = ['id','createdAt','updatedAt'];
 const actionKeys = ['id','slug','name','description','code','inputFields','requiresConfirmation','order','createdAt','updatedAt','integrationId'];
-const bindings = [data.auth.devIntegrationId, data.auth.etsIntegrationId, data.auth.productionIntegrationId];
 if (typeof integrationId !== 'string' || !UUID.test(integrationId)) throw new Error('Integration ID must be a UUID');
-if (bindings.some(id => typeof id !== 'string' || !UUID.test(id)) || new Set(bindings.map(id => id.toLowerCase())).size !== 3) throw new Error('Configured Dev, Early Test and Production integration IDs must be valid and distinct; no write was attempted');
-if (integrationId.toLowerCase() !== data.auth.devIntegrationId.toLowerCase()) throw new Error('Integration ID must match the configured Dev integration binding; no write was attempted');
 if (typeof actionId !== 'string' || !UUID.test(actionId)) throw new Error('Action ID must be a UUID');
 const headers = { Authorization: `Bearer ${data.auth.apiKey}`, 'Content-Type': 'application/json' };
 function stable(value) {
@@ -62,15 +59,15 @@ function readableIntegration(r) {
 }
 const beforeResponse = await request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(integrationId)}`, method: 'GET', headers });
 const before = readableIntegration(beforeResponse);
-if (!before) throw new Error('Pre-update Dev read failed or was incomplete; nothing was changed. Provider details suppressed.');
+if (!before) throw new Error('Pre-update target read failed or was incomplete; nothing was changed. Provider details suppressed.');
 const matches = before.actions.filter(a => a && a.id === actionId);
-if (matches.length !== 1 || !validateAction(matches[0])) throw new Error('The Dev action was missing, ambiguous, incomplete, or contained unsupported properties; nothing was changed.');
+if (matches.length !== 1 || !validateAction(matches[0])) throw new Error('The selected action was missing, ambiguous, incomplete, or contained unsupported properties; nothing was changed.');
 const previousAction = matches[0];
 const previousPayload = { name: previousAction.name, description: previousAction.description, code: previousAction.code, inputFields: previousAction.inputFields, requiresConfirmation: previousAction.requiresConfirmation };
 const body = { ...previousPayload };
 for (const key of ['name','description','code','inputFields','requiresConfirmation']) if (data.input[key] != null) body[key] = data.input[key];
 const intended = { ...previousAction, ...body };
-if (!validateAction(intended)) throw new Error('The requested Dev action update is incomplete, invalid, or contains unsupported properties; nothing was changed.');
+if (!validateAction(intended)) throw new Error('The requested action update is incomplete, invalid, or contains unsupported properties; nothing was changed.');
 // A replacement field list must retain any known IDs for retained fields and options.
 // This avoids silently discarding identities merely because the caller omitted them.
 for (const oldField of previousAction.inputFields) {
@@ -85,16 +82,16 @@ for (const oldField of previousAction.inputFields) {
   }
 }
 const rollbackPayload = { integrationId, actionId, ...previousPayload };
-const failed = (phase, message) => ({ success:false, phase, outcome:'uncertain', integrationId, actionId, previousAction, rollbackPayload, message: `${message} Inspect the Dev action before retrying; no automatic rollback was attempted.` });
+const failed = (phase, message) => ({ success:false, phase, outcome:'uncertain', integrationId, actionId, previousAction, rollbackPayload, message: `${message} Inspect the selected action before retrying; no automatic rollback was attempted.` });
 const writeResponse = await request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(integrationId)}/actions/${encodeURIComponent(actionId)}`, method:'PUT', headers, body:JSON.stringify(body) });
-if (!writeResponse || ![200,204].includes(writeResponse.status)) return failed('write', 'The Dev update failed or its outcome is uncertain; provider details suppressed.');
+if (!writeResponse || ![200,204].includes(writeResponse.status)) return failed('write', 'The action update failed or its outcome is uncertain; provider details suppressed.');
 const afterResponse = await request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(integrationId)}`, method:'GET', headers });
 const after = readableIntegration(afterResponse);
-if (!after) return failed('verification', 'The Dev update was sent but could not be verified; provider details suppressed.');
+if (!after) return failed('verification', 'The action update was sent but could not be verified; provider details suppressed.');
 const afterMatches = after.actions.filter(a => a && a.id === actionId);
 const updatedAction = afterMatches.length === 1 ? afterMatches[0] : null;
-if (!validateAction(updatedAction) || updatedAction.slug !== previousAction.slug) return failed('verification', 'The Dev update was sent but the action identity or complete stored definition could not be verified.');
+if (!validateAction(updatedAction) || updatedAction.slug !== previousAction.slug) return failed('verification', 'The action update was sent but the action identity or complete stored definition could not be verified.');
 const mismatches = ['name','description','code','requiresConfirmation'].filter(k => body[k] !== updatedAction[k]);
 if (stable(comparableFields(body.inputFields)) !== stable(comparableFields(updatedAction.inputFields)) || !identityPreserved(body.inputFields, updatedAction.inputFields)) mismatches.push('inputFields');
-if (mismatches.length) return { ...failed('verification', 'The Dev update was sent but stored values differ or are incomplete.'), mismatches };
+if (mismatches.length) return { ...failed('verification', 'The action update was sent but stored values differ or are incomplete.'), mismatches };
 return { success:true, integrationId, id:updatedAction.id, actionId, name:updatedAction.name, slug:updatedAction.slug, updatedAction, previousAction, rollbackPayload };

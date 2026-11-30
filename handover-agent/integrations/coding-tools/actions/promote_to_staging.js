@@ -1,5 +1,5 @@
-// Cross-workspace transfer: source content is supplied by the caller; this key reads/writes only the target.
-// This action does not attest that either connection or the content handoff is configured correctly.
+// Source content is supplied by the caller; this action reads/writes the selected target.
+// The key may access other shared resources. It does not attest target identity or content provenance.
 const { sourceEnvironment, sourceIntegrationId, sourceActions, targetEnvironment, targetIntegrationId, expectedTargetActions, sourceDigests, productionAcceptance, sourceVerified } = data.input;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -10,17 +10,9 @@ const headers = { Authorization: `Bearer ${data.auth.apiKey}`, 'Content-Type': '
 function assertUuid(value, label) { if (typeof value !== 'string' || !UUID.test(value)) throw new Error(`${label} must be a UUID`); }
 assertUuid(sourceIntegrationId, 'Source integration ID');
 assertUuid(targetIntegrationId, 'Target integration ID');
-// Binding is administrator-configured. It cannot prove the true environment of a misconfigured ID.
-assertUuid(data.auth.devIntegrationId, 'Configured Dev integration ID');
-assertUuid(data.auth.etsIntegrationId, 'Configured Early Test integration ID');
-assertUuid(data.auth.productionIntegrationId, 'Configured Production integration ID');
-if (new Set([data.auth.devIntegrationId, data.auth.etsIntegrationId, data.auth.productionIntegrationId].map(id => id.toLowerCase())).size !== 3) throw new Error('Configured Dev, Early Test and Production integration IDs must be different');
 if (!['Early Test Series', 'Production'].includes(targetEnvironment)) throw new Error('Target must be Early Test Series or Production');
-const configuredTarget = targetEnvironment === 'Early Test Series' ? data.auth.etsIntegrationId : data.auth.productionIntegrationId;
-if (targetIntegrationId.toLowerCase() !== configuredTarget.toLowerCase()) throw new Error('Target ID does not match the configured environment binding');
-if (sourceIntegrationId.toLowerCase() === targetIntegrationId.toLowerCase()) throw new Error('Source and target integration IDs must differ');
-if (targetEnvironment === 'Early Test Series' && (sourceEnvironment !== 'Dev' || sourceIntegrationId.toLowerCase() !== data.auth.devIntegrationId.toLowerCase())) throw new Error('Early Test Series requires a Dev source');
-if (targetEnvironment === 'Production' && (sourceEnvironment !== 'Early Test Series' || sourceIntegrationId.toLowerCase() !== data.auth.etsIntegrationId.toLowerCase())) throw new Error('Production requires the configured Early Test Series source');
+if (targetEnvironment === 'Early Test Series' && sourceEnvironment !== 'Dev') throw new Error('Early Test Series requires a Dev source');
+if (targetEnvironment === 'Production' && sourceEnvironment !== 'Early Test Series') throw new Error('Production requires an Early Test Series source');
 if (targetEnvironment === 'Production' && (typeof productionAcceptance !== 'string' || !productionAcceptance.trim())) throw new Error('Record human Early Test acceptance before Production promotion');
 if (sourceVerified !== true) throw new Error('Complete source content must be independently verified before promotion');
 

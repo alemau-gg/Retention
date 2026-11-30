@@ -18,31 +18,12 @@ function uuid(value, label) { if (typeof value !== 'string' || !UUID.test(value)
 function id(value) { return value.toLowerCase(); }
 const { sourceEnvironment, sourceSkillId, targetEnvironment, targetSkillId, sourceMode, sourceVerified, productionAcceptance } = input;
 uuid(sourceSkillId, 'Source skill ID'); uuid(targetSkillId, 'Target skill ID');
-const bindings = asObject(data.auth.skillEnvironmentBindings, 'Configured skill environment bindings');
-const environments = ['Dev', 'Early Test Series', 'Production'];
-const known = new Set();
-for (const env of environments) {
-  if (!Array.isArray(bindings[env])) throw new Error(`Configured bindings must include a ${env} array`);
-  for (const value of bindings[env]) { uuid(value, `Configured ${env} skill ID`); if (known.has(id(value))) throw new Error('Configured skill environment IDs must be distinct'); known.add(id(value)); }
-}
-if (Object.keys(bindings).some(k => !environments.includes(k))) throw new Error('Unknown configured skill environment');
 if (!['Early Test Series','Production'].includes(targetEnvironment)) throw new Error('Target must be Early Test Series or Production');
 const requiredSourceEnvironment = targetEnvironment === 'Production' ? 'Early Test Series' : 'Dev';
 if (sourceEnvironment !== requiredSourceEnvironment) throw new Error(`Target requires a ${requiredSourceEnvironment} source`);
-if (!bindings[sourceEnvironment].some(x => id(x) === id(sourceSkillId)) || !bindings[targetEnvironment].some(x => id(x) === id(targetSkillId))) throw new Error('Source or target skill ID does not match configured environment binding');
-if (id(sourceSkillId) === id(targetSkillId)) throw new Error('Source and target must differ');
 if (sourceMode !== 'same-key' && sourceMode !== 'supplied') throw new Error('sourceMode must be same-key or supplied');
 if (sourceVerified !== true) throw new Error('Complete source must be independently verified before promotion');
 if (targetEnvironment === 'Production' && (typeof productionAcceptance !== 'string' || !productionAcceptance.trim())) throw new Error('Record human Early Test acceptance before Production promotion');
-const integrationBindings = asObject(data.auth.skillIntegrationEnvironmentBindings, 'Configured skill integration environment bindings');
-const integrationEnvironments = ['Dev','Early Test Series','Production','Shared'];
-const boundIntegrations = new Set();
-for (const env of integrationEnvironments) {
-  if (!Array.isArray(integrationBindings[env])) throw new Error(`Configured integration bindings must include a ${env} array`);
-  for (const value of integrationBindings[env]) { uuid(value, `Configured ${env} integration ID`); if (boundIntegrations.has(id(value))) throw new Error('Configured integration environment IDs must be distinct'); boundIntegrations.add(id(value)); }
-}
-if (Object.keys(integrationBindings).some(k => !integrationEnvironments.includes(k))) throw new Error('Unknown integration binding environment');
-function isBoundIntegration(value, env) { return [...integrationBindings[env], ...integrationBindings.Shared].some(candidate => id(candidate) === id(value)); }
 const mappings = asObject(input.integrationMappings, 'Integration mappings');
 const mappingById = new Map();
 for (const [source, target] of Object.entries(mappings)) {
@@ -320,8 +301,6 @@ const source = sourceMode === 'same-key' ? await readSkill(sourceSkillId, 'Sourc
 if (!same(comparable(reviewedSource), comparable(source))) throw new Error('Source changed after review or its snapshot is incomplete; nothing was changed');
 for (const sourceId of source.skill.integrationIds) {
   if (!mappingById.has(id(sourceId))) throw new Error('Each source integration needs an explicit target mapping');
-  if (!isBoundIntegration(sourceId,sourceEnvironment)) throw new Error('Source integration does not match configured environment or Shared binding');
-  if (!isBoundIntegration(mappingById.get(id(sourceId)),targetEnvironment)) throw new Error('Mapped target integration does not match configured environment or Shared binding');
 }
 if (mappingById.size !== source.skill.integrationIds.length) throw new Error('Integration mappings must exactly match the source integration list');
 const before = await readSkill(targetSkillId, 'Target');
@@ -374,7 +353,7 @@ const rootContent = mergeRoot(source, before);
 const desiredRoot = {path:'SKILL.md',content:rootContent,sizeBytes:Buffer.byteLength(rootContent,'utf8'),sha256:sha256(rootContent)};
 const desired = {skill:{...before.skill,description:source.skill.description,instructions:source.skill.instructions,integrationIds},files:desiredFiles,rootFile:desiredRoot};
 const targetOnly = before.files.filter(f => !source.files.some(s => s.path === f.path)).map(f => f.path);
-if (same(comparable(before),comparable(desired))) return {success:true,unchanged:true,sourceEnvironment,sourceSkillId,targetEnvironment,targetSkillId,retainedTargetOnlyFiles:targetOnly,readback:'already matched observable fields',note:'No import was sent. Shared integrations are references only; binding and provider completeness remain unverified.'};
+if (same(comparable(before),comparable(desired))) return {success:true,unchanged:true,sourceEnvironment,sourceSkillId,targetEnvironment,targetSkillId,retainedTargetOnlyFiles:targetOnly,readback:'already matched observable fields',note:'No import was sent. Shared integrations are references only; intended mapping and provider completeness remain unverified.'};
 const entries = [{name:'SKILL.md', bytes:utf8Bytes(rootContent)}, ...desiredFiles.map(f => ({name:f.path, bytes:utf8Bytes(f.content)}))];
 const zipBytes = zip(entries);
 let boundary;

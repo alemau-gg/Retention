@@ -10,14 +10,6 @@ function assertUuid(value, label) { if (typeof value !== 'string' || !UUID.test(
 function sameId(a, b) { return a.toLowerCase() === b.toLowerCase(); }
 assertUuid(devIntegrationId, 'Dev integration ID');
 assertUuid(stagingIntegrationId, 'Early Test integration ID');
-assertUuid(data.auth.devIntegrationId, 'Configured Dev integration ID');
-assertUuid(data.auth.etsIntegrationId, 'Configured Early Test integration ID');
-assertUuid(data.auth.productionIntegrationId, 'Configured Production integration ID');
-if (new Set([data.auth.devIntegrationId, data.auth.etsIntegrationId, data.auth.productionIntegrationId].map(id => id.toLowerCase())).size !== 3) throw new Error('Configured Dev, Early Test, and Production integration IDs must be distinct');
-if (!sameId(stagingIntegrationId, data.auth.etsIntegrationId)) throw new Error('Early Test ID does not match the configured Early Test binding');
-// Configuration binds writes to an ID; an administrator must verify that the binding really is Dev.
-if (!sameId(devIntegrationId, data.auth.devIntegrationId)) throw new Error('Dev ID does not match the configured Dev binding');
-if (sameId(devIntegrationId, stagingIntegrationId)) throw new Error('Dev and Early Test integration IDs must differ');
 if (sourceVerified !== true) throw new Error('Independently verify and attest the complete source before revert');
 function parse(value, label) {
   if (typeof value !== 'string') return value;

@@ -9,16 +9,17 @@ flow from what the connected tools and permissions actually support.
 |---|---|---|
 | **Dev** (AI Suite Dev) | Handover agent, Dev agent and active development | Ordinary edits, `sync_helpers` and `verify_helpers` are Dev-only. |
 | **Early Test Series (ETS)** (AI Suite production; formerly Staging) | Separate stable test target and possible source for a Dev reset | Controlled promotion only, after human Dev acceptance and explicit ETS confirmation. |
-| **Prod** (AI Suite production) | Separate production agent and assets | Optional promotion only after human ETS acceptance, drift review and a **new explicit Prod confirmation**. Never treat ETS approval as Prod approval. |
+| **Prod** (AI Suite production) | Separate production agent; assets may be shared | Optional promotion only after human ETS acceptance, drift review and a **new explicit Prod confirmation**. Never treat ETS approval as Prod approval. |
 
 A proposed arrangement uses a regular Langdock integration to read Dev and a
 production-connected custom action to receive source content and write ETS or
 Prod. Workspace connection, API grants, payload limits, complete source bytes,
-actual target draft visibility, publication behavior and permissions are **not verified live**. A key may reach
-more than one ID. The revised `update_action` requires valid, pairwise distinct administrator-configured
-Dev, ETS and Prod integration IDs, and requires the target to match
-`devIntegrationId`; an administrator must verify the bindings. `sync_helpers` and `verify_helpers`
-remain Dev-only by process and do not enforce an environment ID allowlist.
+actual target draft visibility, publication behavior and permissions are **not verified live**. Coding-tools
+uses the API key's scopes and access to shared resources, not fixed environment-ID
+allowlists. A broadly shared key can operate on every resource it is authorized
+to access, including ETS and Prod; never claim it is confined to Dev.
+`update_action`, `sync_helpers` and `verify_helpers` are Dev-only by process, not
+by technical environment restriction.
 Confirm the workspace, source and target identity, connection, permissions and
 selected KR assets with the administrator. Do not infer identity from labels,
 reuse Dev IDs for another workspace or assume one-to-one mappings. Stop on
@@ -224,11 +225,9 @@ copied reader `transferDigest`), a complete reviewed `expectedDevActions` reader
 `actionsTruncated: false` and all reader `actions`. Each action in the supplied
 snapshots must have `transferComplete: true`. Alternatively explicitly set
 `allowSameKeySourceRead: true` to read ETS with the Dev connection when access is
-verified; source digests are still required. The Dev connection must have valid, pairwise distinct configured
-`devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` values;
-the supplied Dev and ETS IDs must match their respective bindings. Confirm
-workspace identity, permissions,
-complete source and target content, field mappings and handoff integrity
+verified; source digests are still required. The IDs are selected API arguments,
+not authorization bindings. Confirm workspace identity, permissions, complete
+source and target content, field mappings and handoff integrity
 independently; IDs, markers, attestation and digests do not authenticate the
 source or prove upstream completeness. If an ETS read or Dev write is not
 permitted or cannot be verified, stop and agree a supported recovery method.
@@ -261,7 +260,7 @@ attachment, permissions or connection reachability.
 
 | Action | Use and boundary |
 |---|---|
-| `update_action` | Confirmed Dev-only ordinary action edit. The administrator-configured `devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` must all be valid and pairwise distinct; the requested `integrationId` must match `devIntegrationId`. Verify these bindings independently; the guard cannot prove workspace identity. It rejects incomplete or unsupported source/intended definitions before writing; omitted values are retained and `inputFields` replaces the full list. It compares stored identity, scalars and supported input-field semantics after writing, including provided field/option IDs. On write or readback failure or mismatch it returns `success: false`, phase, uncertain outcome and rollback payload; stop and inspect before retrying. Re-read intended fields independently: its checks cannot prove the live API projection is complete. |
+| `update_action` | Confirmed Dev-only ordinary action edit. Use the independently verified Dev integration ID. No environment-ID guard restricts the key; its actual scopes and shared-resource permissions control access. It rejects incomplete or unsupported source/intended definitions before writing; omitted values are retained and `inputFields` replaces the full list. It compares stored identity, scalars and supported input-field semantics after writing, including provided field/option IDs. On write or readback failure or mismatch it returns `success: false`, phase, uncertain outcome and rollback payload; stop and inspect before retrying. Re-read intended fields independently: its checks cannot prove the live API projection is complete. |
 | `sync_helpers` | Dev-only read/proposal based on `get_runtime_state`; it may return proposed updates alongside blockers. Stop on blockers and review every patch before confirmed writes. |
 | `verify_helpers` | Dev-only fresh within-backend helper consistency check. Exact helper text is compared after replacing the first matched `ACTION_SLUG`; whitespace and line endings are not normalized. It does not check required helper methods or manifest/input/auth contracts, and does not prove inventory completeness or release success; check them independently. |
 | `promote_to_staging` | Historical slug for selected-action promotion; see invocation below. Native confirmation and all gates above still apply. Target-only actions are retained; stop and inspect on partial failure or mismatch. |
@@ -279,13 +278,14 @@ After the gates above, the intended production-connected
 `targetIntegrationId`, a complete fresh reviewed `expectedTargetActions`
 snapshot, `sourceVerified` set to `true`, and `sourceDigests` (action slug to the
 `transferDigest` copied independently from the fresh source reader). Prod also
-requires nonempty `productionAcceptance` text. Although optional in the manifest,
-the action requires the connection auth fields `devIntegrationId`,
-`etsIntegrationId` and `productionIntegrationId` to contain valid configured
-UUIDs even for an ETS run; all three IDs must be pairwise distinct, and the
-action binds source and target to their corresponding environment IDs. An administrator must validate those
-bindings, the actual workspace and permissions. Its native confirmation is mandatory for
-each call. Source attestation and acceptance text are caller-supplied, not proof
+requires nonempty `productionAcceptance` text. No configured ID bindings restrict
+source or target; the API key's actual scopes and resource access apply.
+Independently verify the selected identities, workspace, permissions and shared
+consumers. ETS and Prod may share an integration: an ETS-targeted write can also
+change Prod. If it would affect Prod, stop unless the production gate (human ETS
+acceptance and a new explicit Prod confirmation) is already satisfied for that
+exact change; otherwise isolate the target or defer the shared write. Native
+confirmation is mandatory for each call. Source attestation and acceptance text are caller-supplied, not proof
 of source completeness, human testing or authorization. The digest can catch a
 change to the canonical transferred fields, not missing upstream data,
 provenance, or transport failure; independently establish complete bytes and
@@ -321,14 +321,13 @@ readback gates above. Prod also needs human ETS acceptance and a **fresh separat
 Prod confirmation**. `productionAcceptance`, `sourceVerified` and other flags
 are caller assertions, not evidence of the human decision, provenance or API
 completeness. Stop for incomplete source, target or mappings. Verify installed
-code, permissions, environment bindings and actual provider behavior before use.
+code, permissions, target identities and actual provider behavior before use.
 
 **Agent (`promote_agent_to_staging`):** the historical name covers three
 operations: `inspect`, `prepare` (default), and `publish`. The action retains
-its native confirmation. Configure `agentEnvironmentBindings` as JSON with
-nonempty, disjoint UUID arrays for `Dev`, `Early Test Series`, and `Production`;
-independently verify each bound workspace and agent identity. The ID binding is
-not proof of authorization. Inspect installed code and permissions first; this is
+its native confirmation. Select and independently verify each workspace and agent
+identity; there is no configured environment-ID allowlist. Inspect installed code
+and permissions first; this is
 an offline-tested repository contract, not proof it is deployed or live-compatible.
 
 1. `inspect` reads `targetEnvironment` (Dev, ETS or Prod) and `targetAgentId`,
@@ -337,7 +336,7 @@ an offline-tested repository contract, not proof it is deployed or live-compatib
    a read is not a release approval. Use a fresh target draft snapshot including
    icon for `expectedTargetDraft`. For an authorized same-key source read, use
    an inspection with `inspectIncludeIcon: false` to obtain `expectedSourceAgent`.
-   Inspect requires configured agent bindings and reachable read access.
+   Inspect requires reachable read access; it does not establish environment identity.
 2. Before `prepare`, the human reviews the entire target draft in the builder,
    including unrelated edits and API-invisible content, along with the exact source,
    version, diff, target-specific settings, mappings, risks and recovery copy.
@@ -411,14 +410,10 @@ publish-by-revision or compare-and-swap exists: human review and a coordinated
 edit freeze reduce but cannot eliminate concurrent-change risk. Mocks do not
 establish real permissions, provider behavior or complete API fidelity.
 
-**Skill (`promote_skill_to_staging`):** configure `skillEnvironmentBindings`
-as JSON with `Dev`, `Early Test Series`, and `Production` UUID arrays, with no
-ID appearing twice. Configure `skillIntegrationEnvironmentBindings` as a JSON
-object with disjoint UUID arrays keyed `Dev`, `Early Test Series`, `Production`,
-and `Shared`; every source integration must be in its source environment or
-Shared and every mapped target must be in its target environment or Shared.
-These configured lists do not prove workspace identity or intended mapping:
-independently verify them. Supply `sourceEnvironment`, `sourceSkillId`, explicit `sourceMode` (`supplied`
+**Skill (`promote_skill_to_staging`):** there are no configured skill or
+integration ID allowlists. Independently verify resource identities, intended
+mappings, permissions and shared-consumer impacts. Supply `sourceEnvironment`,
+`sourceSkillId`, explicit `sourceMode` (`supplied`
 or authorized `same-key`), complete reviewed `sourceSnapshot` in both modes,
 `sourceVerified: true`,
 `targetEnvironment`, `targetSkillId`, complete reviewed
@@ -450,7 +445,7 @@ values up to 20 pages and reject repeated or invalid cursors, duplicate identiti
 and unsupported pagination signals or structures. An absent or null cursor is
 terminal. Neither
 visibility nor ID reachability proves global slug uniqueness, correct workspace,
-intended mapping or provider import routing. Shared integration bindings are
+intended mapping or provider import routing. Mapped integration IDs are
 explicit references, not edits to those integrations; review shared-consumer
 impacts separately. The action reports a no-op without importing if already
 matched; otherwise it imports merged content and attempts observable readback; incomplete or uncertain results are not
