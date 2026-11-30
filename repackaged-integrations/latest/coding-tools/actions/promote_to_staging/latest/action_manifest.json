@@ -1,18 +1,40 @@
 {
   "slug": "promote_to_staging",
-  "name": "Promote to Staging",
-  "description": "Mirrors the Dev Knowledge Retention integration into Staging after the user confirms that Dev testing is satisfactory. Run this before promote_agent_to_staging and promote_skill_to_staging.",
-  "activeLabel": "Promoting to Staging",
-  "doneLabel": "Promoted to Staging",
-  "failedLabel": "Failed to promote to Staging",
+  "name": "Promote selected integration actions",
+  "description": "Transfers selected verified source action content to the configured Early Test or Production target without deleting target-only actions. Requires an independently reviewed target snapshot and source digests. Native confirmation is required for every execution; Production also requires recorded Early Test acceptance. Payload fidelity and live permissions must be verified before use. Updates replace complete target input-field schemas but refuse to write if a target-only field or option would be removed. Separately approved manual handling is needed for intended deletions.",
+  "activeLabel": "Promoting selected actions",
+  "doneLabel": "Action transfer finished; inspect result",
+  "failedLabel": "Action transfer failed",
   "nativeActionType": "NONE",
   "actionType": "API",
   "requiresConfirmation": true,
   "inputFields": [
     {
-      "slug": "devIntegrationId",
-      "label": "Dev integration ID",
-      "description": "UUID of the Dev Knowledge Retention integration. Never use a Prod ID.",
+      "slug": "sourceEnvironment",
+      "label": "Source environment",
+      "description": "Dev for Early Test; Early Test Series for Production.",
+      "placeholder": null,
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        {
+          "label": "Dev",
+          "value": "Dev"
+        },
+        {
+          "label": "Early Test Series",
+          "value": "Early Test Series"
+        }
+      ],
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "sourceIntegrationId",
+      "label": "Source integration ID",
+      "description": "UUID of configured source integration.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
@@ -23,12 +45,99 @@
       "jsonSchema": null
     },
     {
-      "slug": "stagingIntegrationId",
-      "label": "Staging integration ID",
-      "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+      "slug": "sourceActions",
+      "label": "Complete selected source actions",
+      "description": "Complete untruncated reader action objects, including transferComplete and transferDigest. Select only intended actions.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"
+    },
+    {
+      "slug": "sourceDigests",
+      "label": "Independent source digests",
+      "description": "Object mapping each selected slug to the transferDigest copied independently from the original trusted reader response.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}"
+    },
+    {
+      "slug": "targetEnvironment",
+      "label": "Target environment",
+      "description": "Must match the administrator-configured target ID.",
+      "placeholder": null,
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        {
+          "label": "Early Test Series",
+          "value": "Early Test Series"
+        },
+        {
+          "label": "Production",
+          "value": "Production"
+        }
+      ],
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "targetIntegrationId",
+      "label": "Target integration ID",
+      "description": "UUID matching the configured target environment.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "expectedTargetActions",
+      "label": "Reviewed full target action snapshot",
+      "description": "Full, freshly read target actions array reviewed with the user; action rejects drift.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"
+    },
+    {
+      "slug": "sourceVerified",
+      "label": "Source verification attested",
+      "description": "True only after independent verification of complete source content, provenance, digest copying and handoff.",
+      "placeholder": null,
+      "type": "BOOLEAN",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "productionAcceptance",
+      "label": "Early Test acceptance evidence",
+      "description": "Required for Production. Record human test and acceptance; this is not a substitute for separate confirmation.",
+      "placeholder": null,
+      "type": "MULTI_LINE_TEXT",
+      "required": false,
       "options": null,
       "allowMultiSelect": null,
       "allowMultiFile": false,

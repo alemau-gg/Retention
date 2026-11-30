@@ -1,7 +1,7 @@
 {
   "slug": "get_agent",
   "name": "Get agent details",
-  "description": "Reads the current published agent configuration, or its draft when it has never been published, by agent UUID. The documented Agent API has no workspace-wide list_agents endpoint.",
+  "description": "Reads an agent by UUID using the default Agent GET: documented behavior returns published when present, otherwise draft. It projects and bounds fields, cannot provide a full draft snapshot, and does not prove which version was tested. No workspace-wide list_agents endpoint is documented.",
   "activeLabel": "Reading agent details",
   "doneLabel": "Read agent details",
   "failedLabel": "Failed to read agent details",

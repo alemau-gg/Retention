@@ -1,64 +1,169 @@
 {
   "slug": "promote_skill_to_staging",
-  "name": "Promote skill to Staging",
-  "description": "Copies a Dev skill into its Staging counterpart: description, instructions, and every stored file, replacing Staging's files. Keeps the Staging name and slug, and maps the Dev integration to the Staging one. Reads all Dev files before writing, so an unreadable file stops the transfer without changes.",
-  "activeLabel": "Promoting skill to Staging",
-  "doneLabel": "Promoted skill to Staging",
-  "failedLabel": "Failed to promote skill to Staging",
+  "name": "Transfer selected skill",
+  "description": "Transfers a complete skill snapshot to a reviewed Early Test or Production target, preserving target-only supporting files and integration IDs; inspect the result. Live import, replacement, readback and permissions remain unverified.",
+  "activeLabel": "Transferring skill",
+  "doneLabel": "Skill transfer finished; inspect outcome",
+  "failedLabel": "Skill transfer failed",
   "nativeActionType": "NONE",
   "actionType": "API",
   "requiresConfirmation": true,
   "inputFields": [
     {
-      "slug": "devSkillId",
-      "label": "Dev skill ID",
-      "description": "UUID of the Dev skill to copy from.",
+      "slug": "sourceEnvironment",
+      "label": "Source environment",
+      "description": "Dev for Early Test; Early Test Series for Production.",
       "placeholder": null,
-      "type": "TEXT",
+      "type": "SELECT",
       "required": true,
-      "options": null,
+      "options": [
+        {
+          "label": "Dev",
+          "value": "Dev"
+        },
+        {
+          "label": "Early Test Series",
+          "value": "Early Test Series"
+        }
+      ],
       "allowMultiSelect": null,
       "allowMultiFile": false,
-      "maxLength": 36,
+      "maxLength": null,
       "jsonSchema": null
     },
     {
-      "slug": "stagingSkillId",
-      "label": "Staging skill ID",
-      "description": "UUID of the Staging skill to overwrite. Never use a Prod ID.",
+      "slug": "sourceSkillId",
+      "label": "Source skill ID",
+      "description": "UUID of the independently verified in-scope source skill.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
       "options": null,
       "allowMultiSelect": null,
       "allowMultiFile": false,
-      "maxLength": 36,
+      "maxLength": null,
       "jsonSchema": null
     },
     {
-      "slug": "devIntegrationId",
-      "label": "Dev integration ID",
-      "description": "UUID of the Dev Knowledge Retention integration. Actions from it are mapped to the Staging action with the same slug. Never use a Prod ID.",
+      "slug": "sourceMode",
+      "label": "Source read mode",
+      "description": "Use supplied content for cross-workspace transfer; same-key requires independently verified source read access.",
       "placeholder": null,
-      "type": "TEXT",
+      "type": "SELECT",
       "required": true,
-      "options": null,
+      "options": [
+        {
+          "label": "supplied",
+          "value": "supplied"
+        },
+        {
+          "label": "same-key",
+          "value": "same-key"
+        }
+      ],
       "allowMultiSelect": null,
       "allowMultiFile": false,
-      "maxLength": 36,
+      "maxLength": null,
       "jsonSchema": null
     },
     {
-      "slug": "stagingIntegrationId",
-      "label": "Staging integration ID",
-      "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+      "slug": "sourceSnapshot",
+      "label": "Complete supplied source snapshot",
+      "description": "Complete independently reviewed source snapshot, including root SKILL.md, supporting file bytes, lengths, SHA-256 and metadata. Required in both modes; same-key source is compared against it.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"object\"}"
+    },
+    {
+      "slug": "targetEnvironment",
+      "label": "Target environment",
+      "description": "Must match the trusted target environment binding.",
+      "placeholder": null,
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        {
+          "label": "Early Test Series",
+          "value": "Early Test Series"
+        },
+        {
+          "label": "Production",
+          "value": "Production"
+        }
+      ],
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "targetSkillId",
+      "label": "Target skill ID",
+      "description": "UUID matching the target environment binding.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
       "options": null,
       "allowMultiSelect": null,
       "allowMultiFile": false,
-      "maxLength": 36,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "expectedTargetSnapshot",
+      "label": "Reviewed complete target snapshot",
+      "description": "Fresh reviewed target metadata, root SKILL.md and complete supporting file contents, lengths and SHA-256 values.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"object\"}"
+    },
+    {
+      "slug": "integrationMappings",
+      "label": "Integration ID mappings",
+      "description": "Object mapping every source integration UUID to its intended target integration UUID, including explicit identity mappings.",
+      "placeholder": null,
+      "type": "OBJECT",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": "{\"type\":\"object\"}"
+    },
+    {
+      "slug": "sourceVerified",
+      "label": "Source verification attested",
+      "description": "True only after independent verification of source completeness, provenance, version and handoff.",
+      "placeholder": null,
+      "type": "BOOLEAN",
+      "required": true,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
+      "jsonSchema": null
+    },
+    {
+      "slug": "productionAcceptance",
+      "label": "Early Test acceptance evidence",
+      "description": "Required for Production. Record human test and acceptance; not a substitute for the separate production and action confirmations.",
+      "placeholder": null,
+      "type": "MULTI_LINE_TEXT",
+      "required": false,
+      "options": null,
+      "allowMultiSelect": null,
+      "allowMultiFile": false,
+      "maxLength": null,
       "jsonSchema": null
     }
   ]

@@ -14,6 +14,7 @@ const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const clone = (x) => structuredClone(x);
 const field = () => ({ slug: 'input', label: 'Input', type: 'TEXT', description: 'Required input', placeholder: 'Value', required: true, order: 0, options: null, allowMultiSelect: false, allowMultiFile: false, contextActionId: null, jsonSchema: null });
 function stable(value) {
@@ -27,7 +28,7 @@ function digest(a) {
   return createHash('sha256').update(stable(normalized)).digest('hex');
 }
 function action(id, slug, body) {
-  return { id, slug, name: slug, description: `${slug} description`, code: body, requiresConfirmation: true, inputFields: [field()], transferComplete: true, inputFieldsTruncated: false };
+  return { id, slug, name: slug, description: `${slug} description`, code: body, requiresConfirmation: true, inputFields: [{ ...field(), id }], transferComplete: true, inputFieldsTruncated: false };
 }
 function config(target = ETS) {
   const source = action(A, 'alpha', 'source code');
@@ -60,7 +61,7 @@ function server(targetId, starting, opts = {}) {
       return { status: 204 };
     }
     assert.equal(req.method, 'POST');
-    const created = { ...body, id: D, slug: opts.badCreateSlug ? 'different_generated' : body.name };
+    const created = { ...body, inputFields: body.inputFields.map(f => ({ ...f, id: E })), id: D, slug: opts.badCreateSlug ? 'different_generated' : body.name };
     stored.push(created);
     return { status: 201, json: { action: created } };
   } };
@@ -80,7 +81,7 @@ test('Early Test transfer only writes the configured target, preserves target-on
   assert.equal(out.targetIntegrationId, ETS);
   assert.deepEqual(mock.calls.map((r) => r.method), ['GET', 'PUT', 'GET']);
   const body = JSON.parse(mock.calls[1].body);
-  assert.deepEqual(body, { name: c.source.name, description: c.source.description, code: c.source.code, inputFields: c.source.inputFields, requiresConfirmation: true });
+  assert.deepEqual(body, { name: c.source.name, description: c.source.description, code: c.source.code, inputFields: [{ ...c.source.inputFields[0], id: c.targetAction.inputFields[0].id }], requiresConfirmation: true });
   assert.deepEqual(out.retainedTargetOnly, ['target_only']);
   assert.equal(mock.current().find((a) => a.slug === 'target_only').code, 'keep code');
   assert.equal(mock.current().find((a) => a.slug === 'alpha').id, B);
@@ -189,11 +190,13 @@ test('manifest requires native confirmation for every promotion, revert, and Dev
   }
 });
 
-test('unverified cross-workspace agent and skill transfer actions fail closed without requests', async () => {
+test('agent and skill transfers reject missing required input without requests', async () => {
   for (const slug of ['promote_agent_to_staging', 'promote_skill_to_staging']) {
     const code = fs.readFileSync(path.join(__dirname, `../integrations/coding-tools/actions/${slug}.js`), 'utf8');
     const f = new AsyncFunction('data', 'ld', code);
-    await assert.rejects(f({ input: {}, auth: {} }, { request: noRequest() }), /nothing was changed/i);
+    const calls = [];
+    await assert.rejects(f({ input: {}, auth: {} }, { request: async (req) => { calls.push(req); throw new Error('unexpected network request'); } }));
+    assert.equal(calls.length, 0, `${slug} must not request a provider with missing input`);
   }
 });
 

@@ -13,8 +13,10 @@ const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const F = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const clone = v => JSON.parse(JSON.stringify(v));
-const action = (id, slug, code = 'return 1;') => ({ id, slug, name: slug, description: 'description', code, requiresConfirmation: false, inputFields: [{ slug: 'input', label: 'Input', type: 'TEXT', required: true, description: 'text', maxLength: 100 }] });
+const action = (id, slug, code = 'return 1;') => ({ id, slug, name: slug, description: 'description', code, requiresConfirmation: false, inputFields: [{ id, slug: 'input', label: 'Input', type: 'TEXT', required: true, description: 'text', maxLength: 100 }] });
 function stable(v) { if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`; if (v && typeof v === 'object') return `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`; return JSON.stringify(v); }
 const fields = ['slug','label','type','description','placeholder','required','order','options','allowMultiSelect','allowMultiFile','contextActionId','jsonSchema','maxLength'];
 function digest(a) { const n = {name:a.name,slug:a.slug,description:a.description,code:a.code,requiresConfirmation:a.requiresConfirmation,inputFields:a.inputFields.map(f => Object.fromEntries(fields.map(k => [k, f[k] == null ? null : (k === 'options' ? f[k].map(o => ({label:o.label,value:o.value})) : f[k])])))}; return crypto.createHash('sha256').update(stable(n)).digest('hex'); }
@@ -22,7 +24,7 @@ function fixture() {
   const source = [action(A,'shared','new();'), action(B,'added','more();')];
   const before = [action(C,'shared','old();'), action(D,'dev_only')];
   const snapshot = { id: ETS, actionCount: source.length, actionsTruncated:false, actions: source.map(a => ({...clone(a), transferComplete:true})) };
-  const input = { devIntegrationId:DEV, stagingIntegrationId:ETS, sourceIntegration:snapshot, sourceVerified:true, sourceDigests:Object.fromEntries(source.map(a => [a.slug, digest(a)])), expectedDevActions:before.map(a => ({...clone(a), transferComplete:true})) };
+  const input = { devIntegrationId:DEV, stagingIntegrationId:ETS, sourceIntegration:snapshot, sourceVerified:true, expectedSourceSlugs:source.map(a => a.slug), sourceDigests:Object.fromEntries(source.map(a => [a.slug, digest(a)])), expectedDevActions:before.map(a => ({...clone(a), transferComplete:true})) };
   return { input, before, source };
 }
 function mock(f, options={}) {
@@ -44,6 +46,10 @@ function mock(f, options={}) {
       return {status:503};
     }
     const body = JSON.parse(req.body);
+    // Synthetic server supplies destination-local identities for newly created
+    // fields/options; existing destination identities sent by the action survive.
+    body.inputFields = body.inputFields.map(field => ({...field, id:field.id || E,
+      ...(Array.isArray(field.options) ? { options:field.options.map(option => ({...option, id:option.id || F})) } : {})}));
     if (req.method === 'PUT') {
       const id = decodeURIComponent(req.url.split('/').pop());
       const target = state.find(a => a.id === id); assert.ok(target);
@@ -72,7 +78,7 @@ test('valid snapshot updates and creates only shared actions; keeps Dev-only and
   assert.equal(body.code,'new();'); assert.equal(body.inputFields[0].slug,'input'); assert.equal(body.inputFields[0].maxLength,100);
 });
 test('missing or wrong configured Dev binding rejects before reads or writes', async()=> {let f=fixture(); await rejected(f,/Configured Dev/,{},{}); f=fixture(); await rejected(f,/binding/,{}, {...authDefaults,devIntegrationId:'44444444-4444-4444-8444-444444444444'});});
-test('missing source, wrong source identity and truncated list reject', async()=> {let f=fixture(); delete f.input.sourceIntegration; await rejected(f,/sourceIntegration/); f=fixture(); f.input.sourceIntegration.id=DEV; await rejected(f,/snapshot ID/); f=fixture(); f.input.sourceIntegration.actionsTruncated=true; await rejected(f,/untruncated/); f=fixture(); f.input.sourceIntegration.actionCount=42; await rejected(f,/matching count/);});
+test('missing source, wrong source identity and truncated list reject', async()=> {let f=fixture(); delete f.input.sourceIntegration; await rejected(f,/sourceIntegration/); f=fixture(); f.input.sourceIntegration.id=DEV; await rejected(f,/snapshot ID/); f=fixture(); f.input.sourceIntegration.actionsTruncated=true; await rejected(f,/truncation/); f=fixture(); f.input.sourceIntegration.actionCount=42; await rejected(f,/inconsistent inventory/);});
 test('requires explicit attestation, complete payload, original digest and no truncated source', async()=> {
   let f=fixture(); f.input.sourceVerified=false; await rejected(f,/attest/);
   f=fixture(); delete f.input.sourceIntegration.actions[0].inputFields; await rejected(f,/incomplete/);
@@ -81,7 +87,7 @@ test('requires explicit attestation, complete payload, original digest and no tr
   f=fixture(); f.input.sourceIntegration.actions[0].inputFields[0].slug='different'; await rejected(f,/digest mismatch/);
   f=fixture(); delete f.input.sourceDigests; await rejected(f,/digests/);
 });
-test('valid JSON strings for snapshot, digest and reviewed target accepted',async()=>{const f=fixture();for(const k of ['sourceIntegration','sourceDigests','expectedDevActions']) f.input[k]=JSON.stringify(f.input[k]);assert.equal((await execute(f)).result.success,true);});
+test('valid JSON strings for snapshot, digest and reviewed target accepted',async()=>{const f=fixture();for(const k of ['sourceIntegration','sourceDigests','expectedDevActions','expectedSourceSlugs']) f.input[k]=JSON.stringify(f.input[k]);assert.equal((await execute(f)).result.success,true);});
 test('reviewed target must match live content and identity; incomplete destination rejects', async()=> {
   let f=fixture(); f.input.expectedDevActions[0].code='stale'; await rejected(f,/differs/);
   f=fixture(); delete f.before[0].inputFields; await rejected(f,/incomplete/);

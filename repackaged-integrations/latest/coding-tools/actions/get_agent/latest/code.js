@@ -16,24 +16,9 @@ function boundedText(value, maxLength = MAX_TEXT_LENGTH) {
   return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
 }
 
-function safeError(value) {
-  return boundedText(String(value).replace(
-    /((?:api[_-]?key|authorization|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*)(["']?)[^,\s"']+/gi,
-    '$1$2[redacted]',
-  ), MAX_ERROR_LENGTH);
-}
+function safeError(_value) { return 'Provider details suppressed to protect credentials'; }
 
-function formatError(response) {
-  const json = response.json;
-  if (!json) return safeError(response.text || response.error || 'Langdock returned an error');
-  if (Array.isArray(json.errors)) {
-    const details = json.errors.map((error) => safeError(error?.message)).filter(Boolean).join(', ');
-    if (details) return details;
-  }
-  const detail = json.message || json.error;
-  if (typeof detail === 'string') return safeError(detail);
-  return 'Langdock returned an error without a message';
-}
+function formatError(_response) { return 'Provider details suppressed to protect credentials'; }
 
 function inputFieldDetail(field) {
   if (!field || typeof field !== 'object') {
@@ -48,17 +33,18 @@ function inputFieldDetail(field) {
   };
 }
 
-const response = await ld.request({
+let response;
+try { response = await ld.request({
   url: `${baseUrl}/agent/v1/get?agentId=${encodeURIComponent(agentId)}`,
   method: 'GET',
   headers: {
     Authorization: `Bearer ${data.auth.apiKey}`,
     'Content-Type': 'application/json',
   },
-});
+}); } catch (_error) { throw new Error('Read failed; provider details suppressed'); }
 
-if (response.status !== 200) {
-  throw new Error(`Failed to get agent (${response.status}): ${formatError(response)}`);
+if (!response || response.status !== 200) {
+  throw new Error(`Failed to get agent (${Number.isInteger(response?.status) ? response.status : 'unknown'}): ${formatError(response)}`);
 }
 
 const agent = response.json && response.json.agent;
@@ -75,13 +61,13 @@ if (typeof agent.instruction === 'string' && agent.instruction.length > MAX_INST
   throw new Error(`Agent instruction exceeds the ${MAX_INSTRUCTION_LENGTH}-character response bound`);
 }
 
-const actions = Array.isArray(agent.actions) ? agent.actions : [];
-const inputFields = Array.isArray(agent.inputFields) ? agent.inputFields : [];
+const actions = Array.isArray(agent.actions) ? agent.actions : null;
+const inputFields = Array.isArray(agent.inputFields) ? agent.inputFields : null;
 const conversationStarters = Array.isArray(agent.conversationStarters)
   ? agent.conversationStarters
-  : [];
-const attachments = Array.isArray(agent.attachments) ? agent.attachments : [];
-const knowledgeFolderIds = Array.isArray(agent.knowledgeFolderIds) ? agent.knowledgeFolderIds : [];
+  : null;
+const attachments = Array.isArray(agent.attachments) ? agent.attachments : null;
+const knowledgeFolderIds = Array.isArray(agent.knowledgeFolderIds) ? agent.knowledgeFolderIds : null;
 return {
   id: agent.id,
   name: boundedText(agent.name, 256),
@@ -90,14 +76,15 @@ return {
   emojiIcon: boundedText(agent.emojiIcon, 32),
   model: boundedText(agent.model, 256),
   temperature: agent.temperature,
-  conversationStarters: conversationStarters.slice(0, 50).map((starter) => boundedText(starter, 2048)),
-  conversationStartersTruncated: conversationStarters.length > 50,
+  conversationStarters: conversationStarters && conversationStarters.slice(0, 50).map((starter) => boundedText(starter, 2048)),
+  conversationStartersAvailable: conversationStarters !== null,
+  conversationStartersTruncated: conversationStarters === null ? null : conversationStarters.length > 50,
   inputType: agent.inputType,
   webSearchEnabled: agent.webSearchEnabled,
   imageGenerationEnabled: agent.imageGenerationEnabled,
   canvasEnabled: agent.canvasEnabled,
   extendedThinking: agent.extendedThinking,
-  actions: actions.slice(0, MAX_ACTIONS).map((action) => {
+  actions: actions && actions.slice(0, MAX_ACTIONS).map((action) => {
     if (!action || typeof action !== 'object') {
       throw new Error('Agent detail contained an invalid action definition');
     }
@@ -106,13 +93,17 @@ return {
       requiresConfirmation: action.requiresConfirmation,
     };
   }),
-  actionsTruncated: actions.length > MAX_ACTIONS,
-  inputFields: inputFields.slice(0, MAX_INPUT_FIELDS).map(inputFieldDetail),
-  inputFieldsTruncated: inputFields.length > MAX_INPUT_FIELDS,
-  attachments: attachments.slice(0, MAX_ACTIONS),
-  attachmentsTruncated: attachments.length > MAX_ACTIONS,
-  knowledgeFolderIds: knowledgeFolderIds.slice(0, MAX_ACTIONS),
-  knowledgeFolderIdsTruncated: knowledgeFolderIds.length > MAX_ACTIONS,
+  actionsAvailable: actions !== null,
+  actionsTruncated: actions === null ? null : actions.length > MAX_ACTIONS,
+  inputFields: inputFields && inputFields.slice(0, MAX_INPUT_FIELDS).map(inputFieldDetail),
+  inputFieldsAvailable: inputFields !== null,
+  inputFieldsTruncated: inputFields === null ? null : inputFields.length > MAX_INPUT_FIELDS,
+  attachments: attachments && attachments.slice(0, MAX_ACTIONS),
+  attachmentsAvailable: attachments !== null,
+  attachmentsTruncated: attachments === null ? null : attachments.length > MAX_ACTIONS,
+  knowledgeFolderIds: knowledgeFolderIds && knowledgeFolderIds.slice(0, MAX_ACTIONS),
+  knowledgeFolderIdsAvailable: knowledgeFolderIds !== null,
+  knowledgeFolderIdsTruncated: knowledgeFolderIds === null ? null : knowledgeFolderIds.length > MAX_ACTIONS,
   createdAt: agent.createdAt,
   updatedAt: agent.updatedAt,
   owner: agent.owner && typeof agent.owner === 'object'
@@ -122,5 +113,5 @@ return {
       email: boundedText(agent.owner.email, 320),
     }
     : null,
-  note: 'Langdock returns the active published version, or the current draft when it has never been published. The documented Agent API exposes get-by-ID, not a workspace-wide list_agents endpoint.',
+  note: 'A null collection is unavailable, not empty. A default read does not by itself prove publication or show the complete target draft. The documented Agent API exposes get-by-ID, not a workspace-wide list_agents endpoint.',
 };

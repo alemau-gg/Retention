@@ -5,39 +5,25 @@ const MAX_INSTRUCTIONS = 50000;
 const MAX_FILES = 250;
 const MAX_ERROR_LENGTH = 2000;
 
-function safeError(value) {
-  return String(value).replace(
-    /((?:api[_-]?key|authorization|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*)(["']?)[^,\s"']+/gi,
-    '$1$2[redacted]',
-  ).slice(0, MAX_ERROR_LENGTH);
-}
+function safeError(_value) { return 'Provider details suppressed to protect credentials'; }
 
 if (typeof skillId !== 'string' || !UUID_RE.test(skillId)) {
   throw new Error('Skill ID must be a UUID');
 }
-function formatError(response) {
-  const json = response.json;
-  if (!json) return safeError(response.text || response.error || 'Langdock returned an error');
-  if (Array.isArray(json.errors)) {
-    const details = json.errors.map((error) => safeError(error?.message)).filter(Boolean).join(', ');
-    if (details) return details;
-  }
-  const detail = json.message || json.error;
-  if (typeof detail === 'string') return safeError(detail);
-  return 'Langdock returned an error without a message';
-}
+function formatError(_response) { return 'Provider details suppressed to protect credentials'; }
 
-const response = await ld.request({
+let response;
+try { response = await ld.request({
   url: `${baseUrl}/skills/v1/${encodeURIComponent(skillId)}`,
   method: 'GET',
   headers: {
     Authorization: `Bearer ${data.auth.apiKey}`,
     'Content-Type': 'application/json',
   },
-});
+}); } catch (_error) { throw new Error('Read failed; provider details suppressed'); }
 
-if (response.status !== 200) {
-  throw new Error(`Failed to get skill (${response.status}): ${formatError(response)}`);
+if (!response || response.status !== 200) {
+  throw new Error(`Failed to get skill (${Number.isInteger(response?.status) ? response.status : 'unknown'}): ${formatError(response)}`);
 }
 
 const skill = response.json && response.json.skill;
@@ -54,7 +40,8 @@ if (skill.instructions.length > MAX_INSTRUCTIONS) {
   throw new Error(`Skill instructions exceed the documented ${MAX_INSTRUCTIONS}-character limit`);
 }
 
-const files = response.json && Array.isArray(response.json.files) ? response.json.files : [];
+const files = response.json && Array.isArray(response.json.files) ? response.json.files : null;
+const integrationIds = Array.isArray(skill.integrationIds) ? skill.integrationIds : null;
 return {
   skill: {
     id: skill.id,
@@ -62,11 +49,13 @@ return {
     slug: typeof skill.slug === 'string' ? skill.slug.slice(0, 100) : null,
     description: typeof skill.description === 'string' ? skill.description.slice(0, 1024) : null,
     instructions: skill.instructions,
-    integrationIds: Array.isArray(skill.integrationIds) ? skill.integrationIds.slice(0, 250) : [],
+    integrationIds: integrationIds && integrationIds.slice(0, 250),
+    integrationIdsAvailable: integrationIds !== null,
+    integrationIdsTruncated: integrationIds === null ? null : integrationIds.length > 250,
     createdAt: skill.createdAt,
     updatedAt: skill.updatedAt,
   },
-  files: files.slice(0, MAX_FILES).map((file) => {
+  files: files && files.slice(0, MAX_FILES).map((file) => {
     if (!file || typeof file !== 'object') {
       throw new Error('Skill detail contained an invalid file definition');
     }
@@ -78,7 +67,8 @@ return {
       sha256: typeof file.sha256 === 'string' ? file.sha256.slice(0, 64) : null,
     };
   }),
-  fileCount: files.length,
-  filesTruncated: files.length > MAX_FILES,
-  note: 'File contents are available only through get_skill_file with a validated relative path.',
+  filesAvailable: files !== null,
+  fileCount: files === null ? null : files.length,
+  filesTruncated: files === null ? null : files.length > MAX_FILES,
+  note: 'A null file or integration list means unavailable, not empty. File contents are available only through get_skill_file with a validated relative path.',
 };

@@ -51,10 +51,11 @@ For prompt- or skill-related reports:
    that environment and are authorized for the identified KR artifact. Do not
    inspect unrelated resources or bypass denied access.
 3. Establish whether the returned prompt or skill is the runtime/published
-   version or a draft before treating it as runtime evidence. The custom
-   `get_agent` response says it may return a never-published draft and does not
-   itself establish which case applies. If version, completeness, or access is
-   unknown, say so and obtain authorized evidence or request redacted material;
+   version or a draft before treating it as runtime evidence. The ordinary
+   `get_agent` uses the documented default GET: published if one exists,
+   otherwise draft. It does not expose a selector or prove which version was
+   tested, and it projects and bounds fields. If version, completeness, or access
+   is unknown, say so and obtain authorized evidence or request redacted material;
    do not present a draft as the active prompt or guess a fix.
 4. Identify whether the correction belongs in the prompt, the skill, or both,
    then identify the exact rule, omission, or ambiguity that could produce the

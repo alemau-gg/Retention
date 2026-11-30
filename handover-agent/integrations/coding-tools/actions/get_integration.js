@@ -78,6 +78,9 @@ function inputFieldDetail(field) {
     throw new Error('Integration detail contained an invalid input-field definition');
   }
   return {
+    // IDs are target-local metadata. Keep them for edit/readback, but do not hash
+    // or copy them across workspaces as portable action content.
+    ...(field.id != null ? { id: field.id } : {}),
     slug: boundedText(field.slug, 128),
     label: boundedText(field.label, 256),
     type: boundedText(field.type, 64),
@@ -87,6 +90,7 @@ function inputFieldDetail(field) {
     order: field.order,
     options: Array.isArray(field.options)
       ? field.options.slice(0, 250).map((option) => ({
+        ...(option?.id != null ? { id: option.id } : {}),
         label: boundedText(option?.label, 256),
         value: boundedText(option?.value, 256),
       }))
@@ -99,7 +103,7 @@ function inputFieldDetail(field) {
   };
 }
 
-function actionDetail(action) {
+function actionDetail(action, inventoryIncomplete) {
   if (!action || typeof action !== 'object') {
     throw new Error('Integration detail contained an invalid action definition');
   }
@@ -119,9 +123,10 @@ function actionDetail(action) {
     order: action.order,
     requiresConfirmation: action.requiresConfirmation,
     inputFields: inputFields.slice(0, MAX_INPUT_FIELDS).map(inputFieldDetail),
-    inputFieldsTruncated: inputFields.length > MAX_INPUT_FIELDS,
-    transferComplete: transferComplete(action),
-    transferDigest: transferComplete(action) ? digestAction(action) : null,
+    inputFieldsTruncated: inputFields.length > MAX_INPUT_FIELDS || action.inputFieldsTruncated === true ||
+      (action.inputFieldCount != null && (!Number.isInteger(action.inputFieldCount) || action.inputFieldCount !== inputFields.length)),
+    transferComplete: !inventoryIncomplete && transferComplete(action),
+    transferDigest: !inventoryIncomplete && transferComplete(action) ? digestAction(action) : null,
   };
 }
 
@@ -162,6 +167,22 @@ if (integration.id !== integrationId) {
 
 if (!Array.isArray(integration.actions)) throw new Error('Integration detail response did not include an actions array');
 const actions = integration.actions;
+// An explicit continuation, opaque pagination schema, or mismatched count makes
+// the fetched inventory unsafe to treat as exhaustive. Missing markers still do
+// not prove completeness; provider pagination semantics remain unverified.
+function knownIncomplete(container, returnedCount) {
+  if (!container || typeof container !== 'object') return true;
+  if (container.actionsTruncated != null && container.actionsTruncated !== false) return true;
+  if (container.hasMore != null && container.hasMore !== false) return true;
+  for (const key of ['nextCursor','nextPage','nextPageToken','continuationToken','nextLink','@odata.nextLink']) {
+    if (container[key] != null && container[key] !== '') return true;
+  }
+  if (container.actionCount != null && (!Number.isInteger(container.actionCount) || container.actionCount < 0 || container.actionCount !== returnedCount)) return true;
+  if (container.pagination != null || container.pageInfo != null) return true;
+  if (container.links != null && (typeof container.links !== 'object' || Array.isArray(container.links) || (container.links.next != null && container.links.next !== ''))) return true;
+  return false;
+}
+const actionsTruncated = actions.length > MAX_ACTIONS || knownIncomplete(integration, actions.length) || knownIncomplete(response.json, actions.length);
 const triggers = Array.isArray(integration.triggers) ? integration.triggers : [];
 return {
   id: integration.id,
@@ -169,9 +190,13 @@ return {
   description: boundedText(integration.description),
   authType: boundedText(integration.authType, 64),
   integrationType: boundedText(integration.integrationType, 64),
-  actions: actions.slice(0, MAX_ACTIONS).map(actionDetail),
+  actions: actions.slice(0, MAX_ACTIONS).map(action => actionDetail(action, actionsTruncated)),
   actionCount: actions.length,
-  actionsTruncated: actions.length > MAX_ACTIONS,
+  // actionCount counts only the locally received array, not the server total.
+  actionsTruncated,
+  upstreamActionCount: Number.isInteger(integration.actionCount) ? integration.actionCount :
+    Number.isInteger(response.json?.actionCount) ? response.json.actionCount : null,
+  inventoryCompleteness: actionsTruncated ? 'incomplete' : 'unknown',
   triggers: triggers.slice(0, MAX_ACTIONS).map(triggerDetail),
   triggersTruncated: triggers.length > MAX_ACTIONS,
 };

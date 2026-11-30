@@ -1,20 +1,20 @@
-# Upload-ready integration packages
+# Integration package layouts
 
-These folders mirror the per-action custom-integration bundle layout while the original centralized integrations remain unchanged.
+These folders contain per-action custom-integration bundles. The centralized source remains in `main-agent/integrations/` and `handover-agent/integrations/coding-tools/`; see those sources for behavior and limitations.
 
-Each integration contains metadata-only `manifest.json`, optional `authTest.js`/OAuth files, and per-action `code.js` plus `action_manifest.json`. Both layouts below carry identical files; only the action version folder differs.
-
-| Folder | Action layout | Use for |
+| Folder | Action layout | Status |
 | --- | --- | --- |
-| `v1/` | `actions/<slug>/v1/` | Instances on `bundles-v4.4.11` and older, whose importer accepts only `vN` folders |
-| `latest/` | `actions/<slug>/latest/` | The current `langdock-bundles` repo and instances whose importer accepts `vN` or `latest` |
+| `latest/` | `actions/<slug>/latest/` | Current repository source packaged for an importer that accepts `latest`. Validate it as described below before use. |
+| `v1/` | `actions/<slug>/v1/` | **Historical snapshot, not this release. Do not import for the new version.** It contains older action code and manifests, including destructive legacy coding-tools promotion/reset behavior. |
 
-`v1/` imports on both old and new instances; `latest/` imports only on new ones. To upload, zip the contents of one integration folder (for example `v1/state-machine/`) so `manifest.json` sits at the zip root.
+The folders are **not equivalent**. In particular, all 19 historical `v1/state-machine` actions differ from central source. The old `v1` layout was intended for instances whose importer only accepts `vN` folders, but compatibility is not a reason to import the old behavior. For such an instance, prepare and review a new versioned bundle from the current centralized sources; do not relabel or use the historical snapshot as current. Importer compatibility and all API behavior remain unverified in a live workspace.
 
-Included packages:
+`latest` contains:
 
-- `state-machine` — Knowledge Retention Backend
-- `admin` — Knowledge Retention Admin (schema, query, bulk writeback; not used by the employee interview)
-- `coding-tools` — Langdock coding tools
+- `state-machine` — Knowledge Retention Backend, used by the employee interview.
+- `admin` — Knowledge Retention Admin (schema, query, bulk writeback); not the promotion tool.
+- `coding-tools` — Langdock coding tools for development, inspection and promotion, with safeguards and limitations described in `handover-agent/knowledge/contributing-and-release.md`.
 
-`manifest.json` must not contain top-level `actions` or `triggers` arrays; the importer rejects them. No `_shared.js` is included.
+From the repository root, run `python3 repackaged-integrations/check_latest.py` to compare each latest action's code and complete manifest, action inventory, integration metadata and authentication test against central source. Re-run after any source change; a passing check proves only repository parity, not live API compatibility, permissions, environment bindings or release success. Explicit human approvals and environment-specific configuration remain necessary. To prepare an upload, zip the **contents of the chosen integration folder** (for example `latest/coding-tools/`) so `manifest.json` sits at the zip root; do not import merely because a bundle exists.
+
+Integration `manifest.json` is metadata-only: top-level `actions` and `triggers` arrays are excluded because the importer rejects them. Each action has its own `code.js` and `action_manifest.json`. No `_shared.js` is included.

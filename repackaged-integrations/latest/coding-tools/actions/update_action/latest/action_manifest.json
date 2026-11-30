@@ -1,7 +1,7 @@
 {
   "slug": "update_action",
   "name": "Update action",
-  "description": "Updates an existing action's name, description, code, or input fields",
+  "description": "Updates an existing Dev action only when its integration matches the administrator-configured Dev binding; requires explicit confirmation.",
   "activeLabel": "Updating action",
   "doneLabel": "Updated action",
   "failedLabel": "Failed to update action",
@@ -12,7 +12,7 @@
     {
       "slug": "integrationId",
       "label": "Integration ID",
-      "description": "UUID of the integration containing the action",
+      "description": "UUID matching the administrator-configured Dev integration binding; never use an Early Test or Production ID.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
@@ -64,20 +64,20 @@
     {
       "slug": "code",
       "label": "Code",
-      "description": "New JavaScript code, up to 10000 characters. Available globals: data.input (user inputs), data.auth (credentials), env (workspace env vars), ld.request (HTTP).",
+      "description": "New JavaScript code, up to 150000 characters. Available globals: data.input (user inputs), data.auth (credentials), env (workspace env vars), ld.request (HTTP).",
       "placeholder": null,
       "type": "MULTI_LINE_TEXT",
       "required": false,
       "options": null,
       "allowMultiSelect": null,
       "allowMultiFile": false,
-      "maxLength": 10000,
+      "maxLength": 150000,
       "jsonSchema": null
     },
     {
       "slug": "inputFields",
       "label": "Input fields",
-      "description": "New parameter definitions. Replaces the action's full input-field list.",
+      "description": "New parameter definitions replace the full list. Include existing field and option UUIDs from an edit-oriented read; required for existing identities. New IDs are provider-assigned and must be checked on readback.",
       "placeholder": null,
       "type": "OBJECT",
       "required": false,
@@ -85,7 +85,7 @@
       "allowMultiSelect": null,
       "allowMultiFile": false,
       "maxLength": null,
-      "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"slug\":{\"type\":\"string\"},\"label\":{\"type\":\"string\",\"maxLength\":100},\"type\":{\"type\":\"string\",\"enum\":[\"TEXT\",\"MULTI_LINE_TEXT\",\"NUMBER\",\"BOOLEAN\",\"SELECT\",\"PASSWORD\",\"VECTOR\",\"OBJECT\",\"FILE\",\"ID\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"placeholder\":{\"type\":\"string\",\"maxLength\":200},\"required\":{\"type\":\"boolean\"},\"order\":{\"type\":\"integer\",\"minimum\":0},\"options\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"label\",\"value\"]}},\"allowMultiSelect\":{\"type\":\"boolean\"},\"contextActionId\":{\"type\":\"string\"},\"jsonSchema\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"label\"]}}"
+      "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"slug\":{\"type\":\"string\"},\"label\":{\"type\":\"string\",\"maxLength\":100},\"type\":{\"type\":\"string\",\"enum\":[\"TEXT\",\"MULTI_LINE_TEXT\",\"NUMBER\",\"BOOLEAN\",\"SELECT\",\"PASSWORD\",\"VECTOR\",\"OBJECT\",\"FILE\",\"ID\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"placeholder\":{\"type\":\"string\",\"maxLength\":200},\"required\":{\"type\":\"boolean\"},\"order\":{\"type\":\"integer\",\"minimum\":0},\"options\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"label\",\"value\"]}},\"allowMultiSelect\":{\"type\":\"boolean\"},\"contextActionId\":{\"type\":\"string\"},\"jsonSchema\":{\"type\":[\"string\",\"null\"]},\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"label\"]}}"
     },
     {
       "slug": "requiresConfirmation",

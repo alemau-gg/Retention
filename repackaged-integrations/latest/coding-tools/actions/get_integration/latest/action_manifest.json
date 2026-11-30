@@ -1,7 +1,7 @@
 {
   "slug": "get_integration",
   "name": "Get integration details",
-  "description": "Reads Dev or Staging integration metadata, nested action definitions, and complete stored action code without credentials.",
+  "description": "Reads accessible integration metadata and bounded action definitions using the configured API key without returning credentials. Inspect transfer completeness indicators; independently verify full upstream content.",
   "activeLabel": "Reading integration details",
   "doneLabel": "Read integration details",
   "failedLabel": "Failed to read integration details",
@@ -12,7 +12,7 @@
     {
       "slug": "integrationId",
       "label": "Integration ID",
-      "description": "UUID of the Dev or Staging integration to inspect. Use an ID from the integration catalog.",
+      "description": "UUID of the in-scope integration to inspect, in any authorized environment.",
       "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
       "type": "TEXT",
       "required": true,

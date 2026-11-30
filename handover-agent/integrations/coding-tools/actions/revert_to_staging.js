@@ -43,6 +43,13 @@ function validate(list, label, source, needsMarker) {
       fieldSlugs.add(f.slug);
       if (source && f.contextActionId) throw new Error(`${label} action ${a.slug} has a contextActionId whose Dev mapping is unverified`);
       if (f.options != null && (!Array.isArray(f.options) || f.options.length > 250)) throw new Error(`${label} action ${a.slug} has incomplete options`);
+      if (Array.isArray(f.options)) {
+        const values = new Set();
+        for (const o of f.options) {
+          if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.label !== 'string' || typeof o.value !== 'string' || values.has(o.value)) throw new Error(`${label} action ${a.slug} has unsupported or ambiguous option values`);
+          values.add(o.value);
+        }
+      }
     }
   }
   return list;
@@ -81,12 +88,80 @@ function digestAction(a) {
   }
   return h.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
 }
-function snapshot(list) { return stable(list.map(a => ({ id: a.id, ...comparable(a) })).sort((a, b) => a.slug.localeCompare(b.slug))); }
-function payload(a) { return { name: a.name, description: a.description, code: a.code, inputFields: a.inputFields.map(f => Object.fromEntries(fields.filter(k => Object.prototype.hasOwnProperty.call(f, k)).map(k => [k, k === 'options' && Array.isArray(f[k]) ? f[k].map(o => ({label:o.label, value:o.value})) : f[k]]))), requiresConfirmation: a.requiresConfirmation }; }
+// IDs belong to the destination workspace. Slug and option value are the only
+// supported unambiguous mappings; never copy source IDs into the destination.
+function assertTargetIdentities(list, label) {
+  const fieldIds = new Set(), optionIds = new Set();
+  for (const action of list) for (const field of action.inputFields) {
+    if (typeof field.id !== 'string' || !UUID.test(field.id) || fieldIds.has(field.id.toLowerCase())) throw new Error(`${label} action ${action.slug} has missing, invalid or duplicate field identity`);
+    fieldIds.add(field.id.toLowerCase());
+    if (Array.isArray(field.options)) for (const option of field.options) {
+      if (typeof option.id !== 'string' || !UUID.test(option.id) || optionIds.has(option.id.toLowerCase())) throw new Error(`${label} action ${action.slug} has missing, invalid or duplicate option identity`);
+      optionIds.add(option.id.toLowerCase());
+    }
+  }
+}
+function identityFields(a) { return a.inputFields.map(f => ({id:f.id, slug:f.slug, options: Array.isArray(f.options) ? f.options.map(o => ({id:o.id, value:o.value})) : null})); }
+function snapshot(list) { return stable(list.map(a => ({ id: a.id, ...comparable(a), identities: identityFields(a) })).sort((a,b) => a.slug.localeCompare(b.slug))); }
+function payload(a, target) {
+  const old = new Map((target ? target.inputFields : []).map(f => [f.slug, f]));
+  const inputFields = a.inputFields.map(f => {
+    const prior = old.get(f.slug);
+    const result = Object.fromEntries(fields.filter(k => Object.prototype.hasOwnProperty.call(f, k) && k !== 'options').map(k => [k, f[k]]));
+    if (prior) result.id = prior.id;
+    if (Object.prototype.hasOwnProperty.call(f, 'options')) {
+      const oldOptions = new Map((prior && Array.isArray(prior.options) ? prior.options : []).map(o => [o.value, o]));
+      result.options = Array.isArray(f.options) ? f.options.map(o => {
+        const match = oldOptions.get(o.value);
+        return match ? { id:match.id, label:o.label, value:o.value } : { label:o.label, value:o.value };
+      }) : f.options;
+    }
+    return result;
+  });
+  return { name:a.name, description:a.description, code:a.code, inputFields, requiresConfirmation:a.requiresConfirmation };
+}
+// Full inputFields replacement could delete target-only fields or options. No
+// deletion authorization is implemented in this action: refuse before any write.
+function assertNoTargetSchemaDeletion(source, target) {
+  if (!target) return;
+  const sourceFields = new Map(source.inputFields.map(f => [f.slug, f]));
+  for (const old of target.inputFields) {
+    const next = sourceFields.get(old.slug);
+    if (!next) throw new Error(`Target action ${source.slug} has target-only input field ${old.slug}; transfer would delete it. No writes made.`);
+    const values = new Set((next.options || []).map(o => o.value));
+    for (const option of (old.options || [])) if (!values.has(option.value)) throw new Error(`Target action ${source.slug} input field ${old.slug} has a target-only option; transfer would delete it. No writes made.`);
+  }
+}
+function identitiesPreserved(source, targetBefore, targetAfter) {
+  const currentFields = new Map(targetAfter.inputFields.map(f => [f.slug, f]));
+  const oldFields = new Map((targetBefore ? targetBefore.inputFields : []).map(f => [f.slug, f]));
+  for (const sourceField of source.inputFields) {
+    const actual = currentFields.get(sourceField.slug), old = oldFields.get(sourceField.slug);
+    if (!actual || (old && old.id !== actual.id)) return false;
+    const actualOptions = new Map((actual.options || []).map(o => [o.value, o]));
+    const oldOptions = new Map((old && old.options || []).map(o => [o.value, o]));
+    for (const option of (sourceField.options || [])) {
+      const now = actualOptions.get(option.value), prior = oldOptions.get(option.value);
+      if (!now || (prior && prior.id !== now.id)) return false;
+    }
+  }
+  return true;
+}
+function hasIncompleteInventory(container, count) {
+  if (!container || typeof container !== 'object') return false;
+  if (container.inventoryCompleteness === 'incomplete' || (container.actionsTruncated != null && container.actionsTruncated !== false)) return true;
+  if (container.hasMore != null && container.hasMore !== false) return true;
+  for (const key of ['nextCursor','nextPage','nextPageToken','continuationToken','nextLink','@odata.nextLink']) if (container[key] != null && container[key] !== '') return true;
+  // Unknown pagination formats cannot establish an exhaustive inventory.
+  if (container.pagination != null || container.pageInfo != null) return true;
+  if (container.links != null && (typeof container.links !== 'object' || (container.links.next != null && container.links.next !== ''))) return true;
+  for (const key of ['actionCount','upstreamActionCount']) if (container[key] != null && (!Number.isInteger(container[key]) || container[key] < 0 || container[key] !== count)) return true;
+  return false;
+}
 async function read(id, label) {
   const response = await ld.request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(id)}`, method: 'GET', headers });
   if (!response || response.status !== 200 || !response.json || !response.json.integration || typeof response.json.integration.id !== 'string' || !sameId(response.json.integration.id, id) || !Array.isArray(response.json.integration.actions)) throw new Error(`Cannot read and identify ${label} integration (HTTP ${response?.status ?? 'unknown'})`);
-  if (response.json.integration.actionsTruncated === true || (response.json.integration.actionCount != null && response.json.integration.actionCount !== response.json.integration.actions.length)) throw new Error(`${label} integration action list is incomplete`);
+  if (hasIncompleteInventory(response.json.integration, response.json.integration.actions.length) || hasIncompleteInventory(response.json, response.json.integration.actions.length)) throw new Error(`${label} integration action list is incomplete`);
   return response.json.integration;
 }
 let source = parse(data.input.sourceIntegration, 'sourceIntegration');
@@ -98,20 +173,28 @@ if (source == null) {
   sourceMode = 'explicit same-key read';
 } else {
   if (!source || typeof source !== 'object' || typeof source.id !== 'string' || !sameId(source.id, stagingIntegrationId)) throw new Error('Source snapshot ID does not match Early Test integration ID');
-  if (source.actionsTruncated !== false || !Number.isInteger(source.actionCount) || !Array.isArray(source.actions) || source.actionCount !== source.actions.length) throw new Error('Source snapshot must contain an untruncated complete action list and matching count');
+  if (source.actionsTruncated !== false || !Number.isInteger(source.actionCount) || !Array.isArray(source.actions) || hasIncompleteInventory(source, source.actions.length)) throw new Error('Source snapshot has known truncation or inconsistent inventory metadata');
 }
 const sourceActions = validate(source.actions, 'Early Test source', true, sourceMode === 'caller-supplied snapshot');
+// A list count derived from a response is not proof of completeness. The caller must
+// independently review and attest a separate full ETS inventory; this is still not API proof.
+const expectedSourceSlugs = parse(data.input.expectedSourceSlugs, 'expectedSourceSlugs');
+if (!Array.isArray(expectedSourceSlugs) || !expectedSourceSlugs.length || expectedSourceSlugs.some(s => typeof s !== 'string' || !SLUG.test(s)) || new Set(expectedSourceSlugs).size !== expectedSourceSlugs.length) throw new Error('Provide an independently reviewed, complete expectedSourceSlugs inventory');
+if (stable([...expectedSourceSlugs].sort()) !== stable(sourceActions.map(a => a.slug).sort())) throw new Error('Source actions do not match the independently reviewed full inventory; no writes made');
 const sourceDigests = parse(data.input.sourceDigests, 'sourceDigests');
 if (!sourceDigests || typeof sourceDigests !== 'object' || Array.isArray(sourceDigests)) throw new Error('Provide independently copied reader digests keyed by source action slug');
 for (const action of sourceActions) if (typeof sourceDigests[action.slug] !== 'string' || sourceDigests[action.slug] !== digestAction(action)) throw new Error(`Source digest mismatch for ${action.slug}; no writes made`);
 const expected = validate(parse(data.input.expectedDevActions, 'expectedDevActions'), 'Reviewed Dev snapshot', false, true);
+assertTargetIdentities(expected, 'Reviewed Dev snapshot');
 const destination = await read(devIntegrationId, 'Dev destination');
 const before = validate(destination.actions, 'Dev destination', false, false);
+assertTargetIdentities(before, 'Dev destination');
 if (snapshot(before) !== snapshot(expected)) throw new Error('Dev differs from the reviewed snapshot; re-read and confirm before revert. No writes made.');
 const bySlug = new Map(before.map(a => [a.slug, a]));
 for (const action of sourceActions) {
   const existing = bySlug.get(action.slug);
   if (existing && existing.inputFields.some(f => f.contextActionId)) throw new Error(`Dev action ${action.slug} has an unverified contextActionId mapping; no writes made`);
+  assertNoTargetSchemaDeletion(action, existing);
 }
 const sourceSlugs = new Set(sourceActions.map(a => a.slug));
 const retainedDevOnly = before.filter(a => !sourceSlugs.has(a.slug)).map(a => a.slug);
@@ -126,7 +209,7 @@ for (const action of sourceActions) {
   let failureDetail = 'request did not return a response';
   try {
     const suffix = existing ? encodeURIComponent(existing.id) : 'create';
-    const response = await ld.request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(devIntegrationId)}/actions/${suffix}`, method: existing ? 'PUT' : 'POST', headers, body: JSON.stringify(payload(action)) });
+    const response = await ld.request({ url: `${baseUrl}/integrations/v1/${encodeURIComponent(devIntegrationId)}/actions/${suffix}`, method: existing ? 'PUT' : 'POST', headers, body: JSON.stringify(payload(action, existing)) });
     failureDetail = `HTTP ${Number.isInteger(response?.status) ? response.status : 'unknown'}`;
     if (!response || !(existing ? [200, 204] : [200, 201]).includes(response.status)) throw new Error('Unverified write response');
     const created = !existing && response.json && response.json.action;
@@ -147,18 +230,20 @@ for (const action of sourceActions) {
 let verification;
 try {
   const after = validate((await read(devIntegrationId, 'Post-revert Dev')).actions, 'Post-revert Dev', false, false);
+  assertTargetIdentities(after, 'Post-revert Dev');
   const afterBySlug = new Map(after.map(a => [a.slug, a]));
   verification = {
     mismatches: sourceActions.filter(a => !afterBySlug.has(a.slug) || stable(comparable(a)) !== stable(comparable(afterBySlug.get(a.slug)))).map(a => a.slug),
     missingPreviouslyPresent: before.filter(a => !afterBySlug.has(a.slug)).map(a => a.slug),
+    changedFieldIdentity: sourceActions.filter(a => afterBySlug.has(a.slug) && !identitiesPreserved(a, bySlug.get(a.slug), afterBySlug.get(a.slug))).map(a => a.slug),
     changedExistingIdentity: before.filter(a => afterBySlug.has(a.slug) && a.id !== afterBySlug.get(a.slug).id).map(a => a.slug),
     changedExistingOrder: before.filter(a => afterBySlug.has(a.slug) && (a.order ?? null) !== (afterBySlug.get(a.slug).order ?? null)).map(a => a.slug),
     changedCreatedIdentity: journal.filter(j => j.result === 'created' && afterBySlug.has(j.slug) && afterBySlug.get(j.slug).id !== j.actionId).map(j => j.slug),
-    changedDevOnly: before.filter(a => !sourceSlugs.has(a.slug) && afterBySlug.has(a.slug) && (a.id !== afterBySlug.get(a.slug).id || stable(comparable(a)) !== stable(comparable(afterBySlug.get(a.slug))))).map(a => a.slug),
+    changedDevOnly: before.filter(a => !sourceSlugs.has(a.slug) && afterBySlug.has(a.slug) && snapshot([a]) !== snapshot([afterBySlug.get(a.slug)])).map(a => a.slug),
     unexpected: after.filter(a => !bySlug.has(a.slug) && !sourceSlugs.has(a.slug)).map(a => a.slug),
   };
 } catch (_) { verification = { readbackFailed: true }; }
-const verified = !verification.readbackFailed && !verification.mismatches.length && !verification.missingPreviouslyPresent.length && !verification.changedExistingIdentity.length && !verification.changedExistingOrder.length && !verification.changedCreatedIdentity.length && !verification.changedDevOnly.length && !verification.unexpected.length;
+const verified = !verification.readbackFailed && !verification.mismatches.length && !verification.missingPreviouslyPresent.length && !verification.changedFieldIdentity.length && !verification.changedExistingIdentity.length && !verification.changedExistingOrder.length && !verification.changedCreatedIdentity.length && !verification.changedDevOnly.length && !verification.unexpected.length;
 return {
   success: !failure && verified, source: 'Early Test Series', destination: 'Dev', devIntegrationId, stagingIntegrationId, sourceMode,
   journal, changes: journal.filter(x => x.result !== 'unchanged').map(x => ({type:x.result, slug:x.slug, actionId:x.actionId})),
@@ -168,5 +253,5 @@ return {
   warnings: !failure && verified ? [] : ['Revert is incomplete or unverified; inspect Dev before retrying.'],
   preRevertDev: { integration: { id: destination.id, name: destination.name, description: destination.description }, actions: before },
   rollbackInstruction: 'Review preRevertDev and current Dev state; obtain separate approval for any restoration, including any deletion. No automatic rollback or deletion is performed.',
-  note: 'Readback does not establish source provenance, true workspace identity, helper consistency, or end-to-end release success. If a write is uncertain or verification fails, inspect the target before retrying.',
+  note: 'Inventory attestation and readback do not establish provider inventory completeness, source provenance, true workspace identity, helper consistency, or end-to-end release success. If a write is uncertain or verification fails, inspect the target before retrying.',
 };

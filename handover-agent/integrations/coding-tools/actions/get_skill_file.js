@@ -7,7 +7,7 @@ const MAX_FILE_BYTES = 512 * 1024;
 const MAX_ERROR_LENGTH = 2000;
 const ALLOWED_EXTENSIONS = new Set([
   '.md', '.mdx', '.txt', '.py', '.sh', '.js', '.ts', '.json', '.yaml',
-  '.yml', '.toml', '.csv', '.xml', '.xsd', '.html', '.css', '.svg',
+  '.yml', '.toml', '.csv', '.sql', '.xml', '.xsd', '.html', '.css', '.svg',
 ]);
 
 function safeError(_value) { return 'Provider details suppressed to protect credentials'; }
@@ -42,6 +42,7 @@ function utf8ByteLength(value) {
   let bytes = 0;
   for (let index = 0; index < value.length; index += 1) {
     const codePoint = value.codePointAt(index);
+    if (codePoint >= 0xd800 && codePoint <= 0xdfff) throw new Error('Skill file contains invalid UTF-8 text');
     if (codePoint > 0xffff) index += 1;
     if (codePoint <= 0x7f) bytes += 1;
     else if (codePoint <= 0x7ff) bytes += 2;
