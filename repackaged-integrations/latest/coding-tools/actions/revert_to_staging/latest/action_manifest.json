@@ -12,7 +12,7 @@
     {
       "slug": "devIntegrationId",
       "label": "Dev integration ID",
-      "description": "UUID matching the trusted configured Dev integration ID.",
+      "description": "UUID of the independently reviewed Dev integration to reset.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
@@ -25,7 +25,7 @@
     {
       "slug": "stagingIntegrationId",
       "label": "Early Test integration ID",
-      "description": "UUID matching the configured Early Test integration binding.",
+      "description": "UUID of the independently verified Early Test source integration.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,

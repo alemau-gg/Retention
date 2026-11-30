@@ -15,7 +15,7 @@ An authorized human setting up or updating the handover agent should supply **al
 | `integrations-and-data.md` | Integration actions, data and schema-first reporting; reporting is separate from release tooling |
 | `contributing-and-release.md` | Change safeguards, proposed version flow and its Mermaid diagram, and limitations |
 
-Paths in this table are relative to `handover-agent/knowledge/`. The repository source files and manifests remain the detailed implementation references, not proof of what is deployed. If a link is not navigable in the agent's knowledge interface, provide the referenced file itself; do not assume relative links grant access to repository contents.
+Paths in this table are relative to `handover-agent/knowledge/`. The sole maintained integration source is `repackaged-integrations/latest/`: its root metadata and per-action `code.js` and `action_manifest.json` files are implementation references, not proof of what is deployed. If a link is not navigable in the agent's knowledge interface, provide the referenced file itself; do not assume relative links grant access to repository contents.
 
 ## Separate configuration, not knowledge attachments
 

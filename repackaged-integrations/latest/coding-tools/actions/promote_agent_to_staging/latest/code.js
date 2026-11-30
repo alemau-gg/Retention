@@ -29,19 +29,10 @@ const lower = x => x.toLowerCase();
 const warn = 'GET omits missing or soft-deleted action IDs and deleted subagents/workflows, and does not expose file templates or preselected OAuth connections. Inspect the complete agent in the editor and prevent concurrent edits. No API compare-and-swap is documented; a change can race this operation.';
 const baseUrl = (data.auth.baseUrl || 'https://api.langdock.com').replace(/\/+$/, '');
 const headers = {Authorization:`Bearer ${data.auth.apiKey}`, 'Content-Type':'application/json'};
-let bindings = data.auth.agentEnvironmentBindings;
-if (typeof bindings === 'string') { try {bindings=JSON.parse(bindings);} catch (_) {throw new Error('Configured agent environment bindings must be a JSON object');} }
-const envs=['Dev','Early Test Series','Production'], ids=new Set();
-if (!object(bindings) || Object.keys(bindings).some(x=>!envs.includes(x))) throw new Error('Configure all agent environment bindings');
-for (const env of envs) {
-  if (!Array.isArray(bindings[env]) || !bindings[env].length) throw new Error(`Configure agent bindings for ${env}`);
-  for (const id of bindings[env]) {validId(id,'Configured agent ID'); if(ids.has(lower(id))) throw new Error('Configured agent IDs must be unique across environments'); ids.add(lower(id));}
-}
-const bound=(env,id)=>bindings[env].some(x=>lower(x)===lower(id));
+const envs=['Dev','Early Test Series','Production'];
 if (!['inspect','prepare','publish'].includes(operation)) throw new Error('operation must be inspect, prepare or publish');
 if (!envs.includes(targetEnvironment) || (operation !== 'inspect' && targetEnvironment === 'Dev')) throw new Error('Target environment is invalid for this operation');
 validId(targetAgentId,'Target agent ID');
-if (!bound(targetEnvironment,targetAgentId)) throw new Error('Target agent ID does not match configured environment binding');
 if (operation !== 'inspect' && targetEnvironment === 'Early Test Series' && (typeof devTestAcceptance !== 'string' || !devTestAcceptance.trim())) throw new Error('Record human Dev test acceptance before Early Test Series');
 if (operation !== 'inspect' && targetEnvironment === 'Production' && (typeof productionAcceptance !== 'string' || !productionAcceptance.trim())) throw new Error('Record human Early Test acceptance before Production');
 if (operation !== 'inspect' && (targetDraftVerified !== true || !object(expectedTargetDraft))) throw new Error('Provide the reviewed target draft snapshot and confirm full editor review');
@@ -80,7 +71,6 @@ if (writeConfirmed!==true) throw new Error('Explicit confirmation of the propose
 const requiredSource=targetEnvironment==='Production'?'Early Test Series':'Dev';
 if (sourceEnvironment!==requiredSource) throw new Error('Invalid source environment for this target');
 validId(sourceAgentId,'Source agent ID');
-if (!bound(sourceEnvironment,sourceAgentId) || lower(sourceAgentId)===lower(targetAgentId)) throw new Error('Source agent ID does not match its distinct environment binding');
 if (sourceVerified!==true) throw new Error('Human verification of source content is required');
 if (!['same-key','supplied'].includes(sourceReadMode)) throw new Error('Choose explicit sourceReadMode same-key or supplied');
 if (sourceReadMode==='same-key' && sourceAgent!=null) throw new Error('Do not supply sourceAgent in same-key mode');

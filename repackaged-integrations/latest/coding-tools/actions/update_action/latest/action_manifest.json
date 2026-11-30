@@ -1,7 +1,7 @@
 {
   "slug": "update_action",
   "name": "Update action",
-  "description": "Updates an existing Dev action only when its integration matches the administrator-configured Dev binding; requires explicit confirmation.",
+  "description": "Updates an existing action at the selected integration using the API key; ordinary edits are Dev-only by process and require explicit confirmation and target review.",
   "activeLabel": "Updating action",
   "doneLabel": "Updated action",
   "failedLabel": "Failed to update action",
@@ -12,7 +12,7 @@
     {
       "slug": "integrationId",
       "label": "Integration ID",
-      "description": "UUID matching the administrator-configured Dev integration binding; never use an Early Test or Production ID.",
+      "description": "UUID of the independently verified Dev integration to edit. The key can also access any other resources shared with it; this action does not enforce environment identity.",
       "placeholder": null,
       "type": "TEXT",
       "required": true,
