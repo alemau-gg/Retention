@@ -1,3 +1,6 @@
+// Retained legacy implementation below for future verified adaptation; intentionally paused.
+throw new Error("Cannot safely inspect the entire target draft or verify every cross-workspace action, skill and connection mapping before publishing; nothing was changed. Do not remove this guard without validating the live contract and approval boundaries.");
+
 const devAgentId = data.input.devAgentId;
 const stagingAgentId = data.input.stagingAgentId;
 const devIntegrationId = data.input.devIntegrationId;

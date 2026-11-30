@@ -1,113 +1,203 @@
 # Environment contract and custom development actions
 
-This reference defines where the BASF Knowledge Retention use case may be read, edited, tested, promoted, and reverted. Read it before every change so the target environment is explicit.
+Read before every change. Distinguish the user's environment model and desired
+flow from what the connected tools and permissions actually support.
 
-## Environments
+## Environments and access
 
-| Environment | Purpose | Agent permissions |
+| Environment | Purpose | Boundary |
 |---|---|---|
-| **Prod** | Human-managed live workspace | No access by process. Never request, accept, infer, read, write, promote to, or revert from a Prod ID. |
-| **Staging** | Stable-testing baseline and rollback source | Read only for comparison and revert. It may change only through confirmed `promote_to_staging`, `promote_agent_to_staging`, and `promote_skill_to_staging`. Never use `update_action`, `sync_helpers`, or `verify_helpers` against it. |
-| **Dev** | Active development and exploratory testing | The only environment that may receive ordinary edits, helper synchronization, and verification. |
+| **Dev** (AI Suite Dev) | Handover agent, Dev agent and active development | Ordinary edits, `sync_helpers` and `verify_helpers` are Dev-only. |
+| **Early Test Series (ETS)** (AI Suite production; formerly Staging) | Separate stable test target and possible source for a Dev reset | Controlled promotion only, after human Dev acceptance and explicit ETS confirmation. |
+| **Prod** (AI Suite production) | Separate production agent and assets | Optional promotion only after human ETS acceptance, drift review and a **new explicit Prod confirmation**. Never treat ETS approval as Prod approval. |
 
-The same API key may technically reach multiple integration IDs. Environment safety is therefore a hard process rule, not an assumed API permission boundary.
-
-Before doing anything else:
-
-1. Confirm the request concerns the KR use case.
-2. Identify the Dev and Staging integration IDs with `list_integrations` (by name) or ask the administrator.
-3. Stop if an ID is missing, ambiguous, or may be Prod.
-4. Never guess an ID; confirm it with the administrator when names are unclear.
+A proposed arrangement uses a regular Langdock integration to read Dev and a
+production-connected custom action to receive source content and write ETS or
+Prod. Workspace connection, API grants, payload limits, complete source bytes,
+target draft reads and publication behavior are **not verified**. A key may reach
+more than one ID. The revised `update_action` requires valid, pairwise distinct administrator-configured
+Dev, ETS and Prod integration IDs, and requires the target to match
+`devIntegrationId`; an administrator must verify the bindings. `sync_helpers` and `verify_helpers`
+remain Dev-only by process and do not enforce an environment ID allowlist.
+Confirm the workspace, source and target identity, connection, permissions and
+selected KR assets with the administrator. Do not infer identity from labels,
+reuse Dev IDs for another workspace or assume one-to-one mappings. Stop on
+ambiguous, missing, unsupported or unauthorized access. The Dataverse reporting
+integration is separate and is not the promotion mechanism.
 
 ## Mandatory gates
 
-### Gate 1: Fresh read
+1. **Map and read:** Confirm KR scope. Read complete, current source and target
+   assets and affected dependencies via appropriate permitted tools. Specify
+   which version was tested; a default agent read may be published content or
+   the draft only when never published, and is not proof of publication. Read
+   target-only assets and identify shared integration/skill consumers before
+   changing ETS, since the same assets may affect Prod. If complete permitted
+   comparison is unavailable, stop for human comparison rather than guessing. Some
+   coding-tool reads bound or project fields, clip text, or default missing
+   arrays to empty without a complete truncation signal; independently prove
+   source and target completeness. If that is impossible, stop.
+2. **Propose and confirm an edit:** Present exact assets, planned diff, version,
+   dependency/blast radius, testing, verification and reversal. Wait for explicit
+   confirmation in the current conversation. Silence, investigation requests or
+   earlier approval do not authorize a new write. Structural, status,
+   schema-semantic, helper-sync or hard-to-reverse changes also need explicit
+   administrator approval. Re-read the live Dev artifact immediately before each
+   edit and patch that exact source, preserving unrelated behavior.
+3. **Dev integrity and human testing:** After a backend change, fetch the full
+   relevant Dev action set and manifest; use Dev-only `verify_helpers` and
+   require `ok: true`. For helper edits, change canonical `get_runtime_state`,
+   call `sync_helpers`, review every update and blocker, obtain confirmation and
+   write the approved updates via `update_action`, then verify on a fresh Dev
+   fetch. Stop on any blocker or partial write even if proposals were returned;
+   `sync_helpers` and `verify_helpers` do not enforce environment identity. Read back complete fields:
+   `update_action`'s own readback does not establish full-field equality. Verify
+   action inventory independently; helper verification compares existing helpers
+   within that backend and is not proof that actions are present or a release
+   succeeded. Do not use these Dev-only checks against ETS or Prod. Give the
+   human exact actions, inputs, expected results and edge cases to test; the
+   agent does not execute business actions as a test substitute. Wait until the
+   human states Dev testing is satisfactory.
+4. **ETS proposal and confirmation:** Select only intended changed assets;
+   identify source version, mapped target IDs/connections, complete source and
+   target contents, target-only resources, shared consumers, diff, reversible
+   copy and test/verification plan. Keep target-only actions unless separately
+   authorized for deletion; never silently delete or rewrite them. If a
+   target-only non-admin action has an old shared helper, retain it and stop for
+   a decision: neither rewrite nor delete it silently. Explicitly confirm ETS
+   promotion, in addition to the action's confirmation. An action-level card is
+   not a substitute for the preceding human Dev acceptance or reviewed diff.
+5. **Write ETS and verify:** Only use a supported, authorized action whose
+   interface can faithfully convey all in-scope source content and preserve
+   target-specific resources. Validate the handoff is complete and unchanged.
+   Re-read the target after writing and compare all relevant code, input-field
+   properties and settings. Report warnings, partial failures and discrepancies;
+   stop and re-read on failure or uncertainty, never blindly retry. A snapshot
+   returned only after success is not a pre-write recovery guarantee. For skill
+   snapshots, a list of paths is not a copy of file contents.
+6. **ETS testing and separate Prod decision:** A human tests and explicitly
+   accepts ETS. Publishing an agent does not freeze separate actions or skills:
+   re-read the tested ETS source and Prod target, detect drift, review the new
+   diff and impacts, then obtain a **separate, explicit** Prod confirmation and
+   the action-level confirmation before any supported, authorized Prod write.
+   Acceptance text supplied to an action is unverified evidence, not proof of
+   human acceptance or a substitute for the fresh in-conversation confirmation.
+   Perform fresh readback and report discrepancies. If any gate, mapping, read,
+   permission or transfer is unavailable, stop; do not claim a release occurred.
 
-Read the complete current live artifact through the API immediately before mapping the edit. For action code, read the whole action and all coupled helpers, not only matching lines.
+## Asset-specific safeguards
 
-### Gate 2: Proposal
+- **Actions:** transfer selected names, slugs, descriptions, complete code,
+  input fields (including all relevant properties) and confirmation settings;
+  preserve target-only actions, connections and settings. Do not treat
+  within-backend helper verification as a comparison between environments.
+- **Agent (only if in scope):** map every action, skill and connection explicitly;
+  preserve target name, knowledge, attachments, settings and capabilities
+  unless expressly selected. Stop on unresolved mappings, unreadable full target
+  draft, incomplete payload or unsupported publish. Publishing may activate
+  unrelated draft changes; a published read alone cannot establish draft safety.
+  A code-only update to an already attached stable action ID may not need an
+  agent republish if that is confirmed for the target.
+- **KR skill (only if in scope):** read description, instructions, complete file
+  inventory and every supporting file; map attached integrations. Stop on a
+  missing/incomplete list or unreadable/non-text file. Import may replace the
+  entire file set. Preserve target-only files only if proven supported; otherwise
+  explicitly approve complete replacement after reviewing its loss or stop.
+  Do not modify non-KR skills. Check shared consumers before any write.
 
-Show the user:
+## Dev reset (reverse direction)
 
-- affected assets and exact intended changes
-- proposed semantic version
-- dependencies and risks
-- verification plan
-- reversal approach
+Revert is not a generic undo of an unpromoted experiment: it uses the intended
+ETS baseline as source and writes Dev. Map and show all updates, creates and
+potential effects, preserve a recoverable Dev copy, and obtain a separate
+explicit reset confirmation and the action's confirmation. The old
+`revert_to_staging` used one key and deleted Dev-only actions; the revised
+repository action preserves them. Explain that this is not an exact mirror and
+stop for a decision if retained Dev-only helpers are stale. A production-only
+writer cannot write Dev; do not silently remove reset or invent access.
 
-Do not change a runtime artifact yet.
+The revised action takes `devIntegrationId`, `stagingIntegrationId` (ETS),
+`sourceVerified` set to `true`, `sourceDigests` (slug → independently copied reader
+`transferDigest`), a complete reviewed `expectedDevActions` reader array and
+`sourceIntegration` as an object or JSON string with `id`, `actionCount`,
+`actionsTruncated: false` and all reader `actions`. Each action in the supplied
+snapshots must have `transferComplete: true`. Alternatively explicitly set
+`allowSameKeySourceRead: true` to read ETS with the Dev connection when access is
+verified; source digests are still required. The Dev connection must have valid, pairwise distinct configured
+`devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` values;
+the supplied Dev and ETS IDs must match their respective bindings. Confirm
+workspace identity, permissions,
+complete source and target content, field mappings and handoff integrity
+independently; IDs, markers, attestation and digests do not authenticate the
+source or prove upstream completeness. If an ETS read or Dev write is not
+permitted or cannot be verified, stop and agree a supported recovery method.
 
-### Gate 3: Explicit confirmation
-
-Wait for explicit confirmation in the current conversation. Silence, “look into it”, a vague acknowledgement, or approval from an earlier request is not confirmation.
-
-### Gate 4: Dev write
-
-After confirmation, re-read the live Dev source and apply the smallest patch on top of that exact source. Every ordinary action-code write uses the confirmed `update_action` action, which itself requires confirmation.
-
-### Gate 5: Dev integrity
-
-If shared helper code changed:
-
-1. Update canonical `get_runtime_state`.
-2. Call `sync_helpers`.
-3. Review the returned updates and blockers.
-4. Apply every confirmed update with `update_action`.
-5. Run `verify_helpers` on a fresh Dev fetch.
-
-Stop while verification is false, incomplete, or blocked.
-
-### Gate 6: User acceptance
-
-The agent does not execute actions. After Dev verification, give the human the exact action names, inputs, expected results, and relevant edge cases to test. The human must test the changed behavior in Dev and explicitly state in the current conversation that Dev testing is satisfactory.
-
-### Gate 7: Promotion
-
-Only after the user-acceptance gate passes may the agent propose and call the promotion actions, in this order:
-
-1. `promote_to_staging` for the integration. It mirrors creates, updates, and deletions and returns a pre-promotion Staging snapshot.
-2. `promote_agent_to_staging` for each changed agent (Dev agent ID, Staging agent ID, and both integration IDs). It needs the Staging actions from step 1.
-3. `promote_skill_to_staging` for each changed Knowledge Retention skill.
-
-Each action's own confirmation prompt is a second mandatory safeguard. Every promotion ends with a fresh read of Staging. Differences are returned as `warnings`, not errors, because the API normalizes some fields. Report each warning to the user and check the named item in Staging.
-
-### Gate 8: Staging handoff
-
-Test the promoted Staging copy. When the user is satisfied with Staging, tell the human owner to update Prod. The agent must never perform or initiate a Prod update.
-
-## Revert gate
-
-If Dev must be reset, explain that the operation will make Dev match Staging, including deletions. Obtain explicit confirmation, then call `revert_to_staging`.
-
-The action returns a pre-revert Dev snapshot. It is not a generic undo for an unpromoted experiment: it restores Staging, so use it only when Staging is the intended source of truth.
+The action compares the fresh Dev target with the reviewed snapshot, never
+deletes Dev-only actions, and reports journal, uncertain writes, readback and a
+pre-revert snapshot. Stop and re-read on failure, partial or uncertain result;
+never blindly retry. Comparison and writes are not atomic; avoid concurrent
+edits during reset because a write can overwrite a later change without the
+readback detecting it. Snapshots returned only after a run do not replace a
+separately secured pre-write recovery copy. Verify helper consistency and
+inventory in Dev after the reset, and hand off testing as usual.
 
 ## Coding-tools actions
 
-The Langdock control-plane integration contains seven confirmed mutators plus
-read-only catalog/detail actions. Do not add `_shared.js`, `require`, `import`,
-npm packages, or actions with caller-controlled HTTP methods, paths, or
-upstream URLs.
+The control-plane integration's read actions use fixed documented GET paths;
+callers cannot select an HTTP method, path or upstream URL. API key access is
+bounded by what is shared with it, but sharing does not authorize inspection of
+unrelated code or non-KR skills; follow the scope lock. Do not expose credentials. `get_agent` is by
+ID (no workspace-wide list endpoint is assumed); `get_skill_file` validates
+relative supported text paths and a 512 KB limit. Read live capabilities and
+manifest before use; listed availability in the repo is not proof of live
+attachment, permissions or connection reachability.
 
-| Action | Inputs | Behavior | Writes and restrictions |
-|---|---|---|---|
-| `update_action` | `integrationId`, `actionId`, and optional `name`, `description`, `code`, `inputFields`, `requiresConfirmation` | Fetches the complete current action, preserves omitted fields, updates it, fetches the stored result again, and returns `previousAction` plus `rollbackPayload`. | Writes Dev only. Requires confirmation. `inputFields` replaces the complete list. Does not create or delete actions. |
-| `sync_helpers` | `integrationId` | Fetches the live integration, uses `get_runtime_state` as the canonical `KnowledgeRetentionUtils` source, dynamically discovers non-admin actions, and returns proposed helper replacements. | Read-only. Use against Dev only. Review `updates` and `blockers`; returned patches are not applied automatically. |
-| `verify_helpers` | `integrationId` | Freshly fetches the integration and checks helper completeness, action coverage, `ACTION_SLUG` values, forbidden module syntax, and drift from `get_runtime_state`. | Read-only. Use against Dev only. `ok: true` is required before completion. |
-| `promote_to_staging` | `devIntegrationId`, `stagingIntegrationId` | Compares actions by slug on behavior-relevant fields, creates missing actions, updates changed actions, deletes actions absent from Dev, and fetches Staging again. | Writes Staging. Requires confirmation and the user-acceptance gate. Never pass a Prod ID. Returns `prePromotionStaging` and `warnings`. |
-| `promote_agent_to_staging` | `devAgentId`, `stagingAgentId`, `devIntegrationId`, `stagingIntegrationId` | Copies the published Dev agent's instruction, description, emoji, model, creativity, conversation starters, capabilities, and actions into the Staging agent, remapping Dev integration actions to the Staging action with the same slug, then publishes Staging. Keeps the Staging name, knowledge folders, and attachments. | Writes Staging. Requires confirmation and the user-acceptance gate. Run after `promote_to_staging`; stops without changes if a Staging action is missing. Copies the published Dev version, not an unpublished draft. Form input fields are not copied. Returns `preTransferStaging` and `warnings`. |
-| `promote_skill_to_staging` | `devSkillId`, `stagingSkillId`, `devIntegrationId`, `stagingIntegrationId` | Reads the Dev skill and every stored file, then imports them into the Staging skill (replacing its files), keeping the Staging name and slug and mapping the Dev integration to Staging. | Writes Staging. Requires confirmation and the user-acceptance gate. Stops without changes if any Dev file cannot be read as text. Returns `preTransferStaging` and `warnings`. |
-| `revert_to_staging` | `devIntegrationId`, `stagingIntegrationId` | Compares Staging and Dev by slug on behavior-relevant fields, creates missing actions, updates changed actions, deletes actions absent from Staging, and fetches Dev again. | Writes Dev. Requires confirmation. Staging is the source of truth. Returns `preRevertDev` and `warnings`. |
-| `list_integrations` | None | Lists shared private API, MCP, and A2A integrations with bounded metadata; it never returns credentials or action code. | Read-only. No confirmation. |
-| `get_integration` | `integrationId` | Reads bounded metadata plus nested action definitions and complete stored action code for a Dev or Staging integration. | Read-only. No confirmation. |
-| `get_action` | `integrationId`, `actionId` or `actionSlug` | Reads one action by UUID or safe slug from a Dev or Staging integration, including its complete stored code within Langdock's documented action-code limit. | Read-only. Requires exactly one selector; no confirmation. |
-| `get_agent` | `agentId` | Reads an agent shared with the API key by UUID using the documented Agent API endpoint. | Read-only. No workspace-wide `list_agents` endpoint is assumed or invented; no confirmation. |
-| `list_skills` | Optional `limit`, `cursor`, `query`, `slug` | Lists skills shared with the API key with bounded metadata and documented pagination cursor. | Read-only. No confirmation. |
-| `get_skill` | `skillId` | Reads one Knowledge Retention skill's bounded instructions and stored-file metadata, without file contents. | Read-only. UUID required; no confirmation. |
-| `get_skill_file` | `skillId`, `path` | Reads one UTF-8 file only when the path is relative, traversal-free, has a supported extension, and is within 512 KB. | Read-only. UUID and strict path validation; no confirmation. |
+| Action | Use and boundary |
+|---|---|
+| `update_action` | Confirmed Dev-only ordinary action edit. The administrator-configured `devIntegrationId`, `etsIntegrationId` and `productionIntegrationId` must all be valid and pairwise distinct; the requested `integrationId` must match `devIntegrationId`. Verify these bindings independently; the guard cannot prove workspace identity. It reads the current action and preserves omitted fields; `inputFields` replaces the full list. Re-read and compare full stored fields; do not rely on its ID-only verification. |
+| `sync_helpers` | Dev-only read/proposal based on `get_runtime_state`; it may return proposed updates alongside blockers. Stop on blockers and review every patch before confirmed writes. |
+| `verify_helpers` | Dev-only fresh within-backend helper consistency check. Exact helper text is compared after replacing the first matched `ACTION_SLUG`; whitespace and line endings are not normalized. It does not check required helper methods or manifest/input/auth contracts, and does not prove inventory completeness or release success; check them independently. |
+| `promote_to_staging` | Historical slug for selected-action promotion; see invocation below. Native confirmation and all gates above still apply. Target-only actions are retained; stop and inspect on partial failure or mismatch. |
+| `promote_agent_to_staging`, `promote_skill_to_staging` | Historical names. Repository versions are guarded to stop without writes while draft inspection, mapping and file replacement semantics remain unverified. Do not rely on an older installed version; never pass unmapped Dev IDs through to targets. |
+| `revert_to_staging` | Historical name for a separately confirmed ETS-to-Dev reset; apply the reset gate above and inspect current behavior before use. |
+| `list_integrations`, `get_integration`, `get_action` | Read shared catalog, integration/action definitions and stored code; `get_action` requires exactly one ID or safe slug. |
+| `get_agent`, `list_skills`, `get_skill`, `get_skill_file` | Read shared agent by ID, skill catalog/metadata and validated UTF-8 files. A metadata file list is not file contents. |
 
-All actions call approved Langdock API paths internally with `ld.request`.
-Read actions have fixed GET methods and paths; callers cannot supply an HTTP
-method, path, or upstream URL. Access is controlled by which agents,
-integrations, and skills are shared with the API key. Identify the Dev and
-Staging IDs with `list_integrations` (by name) or ask the administrator; never
-guess them, and never pass a Prod ID to any action.
+### Selected-action promotion invocation (repository contract)
+
+After the gates above, the intended production-connected
+`promote_to_staging` action accepts `sourceEnvironment` (`Dev` for ETS or
+`Early Test Series` for Prod), `sourceIntegrationId`, selected complete
+`sourceActions`, `targetEnvironment` (`Early Test Series` or `Production`),
+`targetIntegrationId`, a complete fresh reviewed `expectedTargetActions`
+snapshot, `sourceVerified` set to `true`, and `sourceDigests` (action slug to the
+`transferDigest` copied independently from the fresh source reader). Prod also
+requires nonempty `productionAcceptance` text. Although optional in the manifest,
+the action requires the connection auth fields `devIntegrationId`,
+`etsIntegrationId` and `productionIntegrationId` to contain valid configured
+UUIDs even for an ETS run; all three IDs must be pairwise distinct, and the
+action binds source and target to their corresponding environment IDs. An administrator must validate those
+bindings, the actual workspace and permissions. Its native confirmation is mandatory for
+each call. Source attestation and acceptance text are caller-supplied, not proof
+of source completeness, human testing or authorization. The digest can catch a
+change to the canonical transferred fields, not missing upstream data,
+provenance, or transport failure; independently establish complete bytes and
+payload fidelity. A `transferComplete` marker means only that the reader did not
+detect its known clipping/omission cases; it cannot prove the upstream API is
+complete. Stop on unknown input-field properties or unresolved
+`contextActionId` mappings. Do not assume the action is attached or that this
+repository contract is deployed.
+
+The action fetches and compares the target with the reviewed snapshot before
+writing selected slugs; target-only actions are not deleted. It returns a
+journal, target identification, and readback results; a failure can still mean
+some writes occurred. Comparison and writes are not atomic: avoid concurrent
+target edits, which can be overwritten without readback detecting the loss. Re-read and assess before any retry or recovery; even a
+successful readback is not proof of helper consistency or complete release.
+The target snapshot returned by a successful or partial run is no substitute for
+an independently secured pre-write recovery copy. Selection, target identity,
+shared-consumer impacts and separate acceptance/confirmations remain human gates.
+
+Do not add `_shared.js`, `require`, `import`, npm packages or actions with
+caller-controlled HTTP methods, paths or upstream URLs. All writes remain
+subject to the scope, approval, human acceptance and verification gates above.

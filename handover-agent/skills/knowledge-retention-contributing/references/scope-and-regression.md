@@ -7,7 +7,8 @@ Use this reference when deciding whether a request is allowed, which layer owns 
 ### Integrations
 
 Only the Knowledge Retention Backend business integration and the in-scope
-coding-tools control-plane actions are in scope. The seven mutators are:
+coding-tools control-plane actions are in scope for changes. The control-plane
+actions include:
 
 - `update_action`
 - `sync_helpers`
@@ -32,9 +33,9 @@ controlled HTTP method, path, or upstream URL. Access is controlled by which
 agents, integrations, and skills are shared with the API key; action lookup
 accepts exactly one ID or safe slug. There is no
 documented workspace-wide `list_agents` endpoint; `get_agent` by ID is the
-complete supported agent lookup.
+supported agent lookup by ID, not proof of a complete target draft or all settings.
 
-Never touch another integration to fix, align, copy a pattern, peek, or experiment. If a request needs another integration changed, refuse and propose a KR Backend, KR skill, or KR prompt alternative, or escalate to a human.
+Catalog metadata may identify an integration or skill as out of scope. Never read or diff another integration’s code or edit it to fix, align, copy a pattern, peek, or experiment. The separate Knowledge Retention Admin data actions below are an authorized reporting exception, not an employee-backend coding or promotion tool. If a request needs another integration changed, refuse and propose a KR Backend, KR skill, or KR prompt alternative, or escalate to a human.
 
 ### Skills
 
@@ -110,7 +111,7 @@ Preserve the manifest contract. `sharepointSiteId` uses lowercase `p`; `authTest
   rows whose stable-ID field is null. A non-null different stable ID must never
   match that fallback. New interview creation fails closed when `data.user.id`
   is absent.
-- Flip status last when possible.
+- Flip status last when possible. A nominal state-machine read may claim a legacy email-matched row by patching a blank stable-ID field; do not assume employee-path reads are side-effect free.
 - Never invent a stage from chat or expose internal mechanics to interviewees.
 - Do not add a folder-listing action unless a separate HOW redesign addresses the topic-upload gap.
 - Topic files have no `filed` flag; only `generate_final_document` (legacy: `upload_document` with `docType: final`) advances `60 → 70`.
@@ -118,7 +119,7 @@ Preserve the manifest contract. `sharepointSiteId` uses lowercase `p`; `authTest
 ## Minimum regression matrix
 
 For behavioral changes, identify the relevant paths and give the human a
-concrete test plan. The agent does not execute actions:
+concrete test plan. The agent does not execute business actions as tests:
 
 1. Fresh start → first question
 2. Resume mid-topic in a new chat
@@ -141,7 +142,7 @@ Use `admin_describe_schema` before `admin_query_records` or `admin_bulk_writebac
 - Respect `top` limits.
 - Use `exportAsCsv` when a file is needed.
 - Treat data as sensitive production data.
-- Do not bypass the interview state machine with an ad hoc write. A requested data correction goes through `admin_bulk_writeback` after describe, with the blast radius mapped.
+- Do not bypass the interview state machine with an ad hoc write. For a requested data correction, describe first, map the exact blast radius, and obtain explicit administrator approval in the current conversation before invoking `admin_bulk_writeback`. The platform action has no confirmation prompt; do not rely on one.
 - If schema and HOW conflict, surface the conflict instead of silently choosing.
 
 ## Content-skill boundaries

@@ -1,6 +1,6 @@
 # Helper scripts
 
-Run these in Langdock after you fetch live Knowledge Retention Backend sources with Langdock tools. They return patches and check reports. You write updates back with Langdock tools.
+These bundled standalone helper scripts operate on supplied sources; they are not the `sync_helpers` and `verify_helpers` control-plane actions. For the live change process, use the Dev-only control-plane actions and follow the contributing gates. Never reconstruct a missing control-plane action from these scripts. If using the bundled scripts for separately authorized offline analysis, fetch complete permitted Dev sources first; they return patches and checks, not writes.
 
 ## Input
 
@@ -26,4 +26,4 @@ Both scripts require the **full** known action set (see `REQUIRED_ACTION_SLUGS` 
 | `sync-helpers.js` | After changing the shared helper in `get_runtime_state` |
 | `verify-helpers.js` | Before treating any backend code/manifest change as done |
 
-Then test the changed actions in Langdock.
+After live Dev verification, give the human the exact changed actions, inputs, expected results and edge cases to test. Do not execute business actions as a test substitute.

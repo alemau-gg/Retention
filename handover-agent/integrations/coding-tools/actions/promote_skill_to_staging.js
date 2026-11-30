@@ -1,3 +1,6 @@
+// Retained legacy implementation below for future verified adaptation; intentionally paused.
+throw new Error("Cannot safely verify complete source files, mappings and preservation of target-only files before replacement; nothing was changed. Do not remove this guard without validating the live contract and approval boundaries.");
+
 const devSkillId = data.input.devSkillId;
 const stagingSkillId = data.input.stagingSkillId;
 const devIntegrationId = data.input.devIntegrationId;

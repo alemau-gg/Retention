@@ -67,8 +67,8 @@ Do not bump the version before confirmation. A version bump never replaces confi
 Clarify the need and fail closed if the request is outside:
 
 - the Knowledge Retention Backend
-- the dedicated coding-tools control-plane actions: confirmed Dev/Staging
-  mutators and the fixed-GET read-only catalog/detail actions
+- the dedicated coding-tools control-plane actions: confirmed in-scope Dev/ETS/Prod
+  mutators, subject to the environment gates, and fixed-GET read-only catalog/detail actions
 - KR skills, including new KR-only skills
 - the KR interview prompt
 - explicitly in-scope KR documentation
@@ -94,9 +94,10 @@ The proposal must identify:
 Apply only mapped changes:
 
 - `update_action` on Dev for ordinary action edits
-- the explicitly confirmed promotion or revert action for environment mirroring
+- a separately confirmed, feasible promotion or revert action for selected assets
 - the mapped KR skill or prompt process for content changes
-- never Prod
+- no Prod write except a separately confirmed, permitted ETS-to-Prod promotion
+  after human ETS acceptance and drift review
 
 For backend sandbox conventions, read `references/integration-modification.md`.
 
@@ -107,14 +108,14 @@ After backend code or manifest changes:
 1. Fetch the full relevant Dev action set and manifest, plus `authTest` if auth changed.
 2. Run `verify_helpers` on a fresh Dev fetch.
 3. Require `ok: true`.
-4. If helpers changed, confirm one canonical helper fingerprint across non-admin actions.
+4. If helpers changed, independently establish the full action inventory and confirm all non-admin helpers match canonical source; do not assume the tool returns a fingerprint.
 5. Re-read every artifact written and compare stored content with intent.
-6. Do not execute actions. Give the human a concrete test handoff listing the
+6. Do not execute business actions as tests. Give the human a concrete test handoff listing the
    changed action, inputs, expected result, and relevant edge cases.
 7. Walk the regression matrix in `scope-and-regression.md` and identify the
    cases the human should test.
 
-A backend change is ready for human testing when live Dev artifacts reflect it and `verify_helpers` returned `ok: true`.
+A backend change is ready for human testing only when the complete relevant live Dev artifacts reflect it, the inventory and manifest/auth contracts have been independently checked, and `verify_helpers` returned `ok: true`.
 
 If `sync_helpers` or `verify_helpers` is unavailable, stop. Do not recreate either action with a shell script, local editor, or reconstructed source.
 
@@ -130,7 +131,7 @@ Before reporting completion, provide:
 - the human action-testing handoff
 - rollback or reversal instructions
 
-If setup documentation appears stale, report a separate follow-up. Do not edit HOW or Prod.
+If setup documentation appears stale, report a separate follow-up. Do not edit HOW as part of this process. Prod changes require the separate promotion gates in the environment contract.
 
 The coding-tools read actions are non-mutating and require no confirmation,
 but they still use only documented Langdock endpoint paths, never return the
@@ -143,7 +144,7 @@ dot segments, unsupported extensions, and files over 512 KB.
 
 ## Helper synchronization
 
-Every non-admin KR Backend action carries the complete `KnowledgeRetentionUtils` block. The only intentional per-action difference is `ACTION_SLUG`.
+Every non-admin KR Backend action carries the complete `KnowledgeRetentionUtils` block. The only intentional per-action difference is `ACTION_SLUG`. The check compares exact helper text after replacing only the first matched `ACTION_SLUG`; it does not normalize whitespace or line endings. A passing check is within one backend and neither proves release success nor guarantees that expected actions are present. Verify action inventory separately. Do not run these Dev-only actions against ETS or Prod.
 
 ### Synchronize when
 
@@ -156,7 +157,7 @@ Every non-admin KR Backend action carries the complete `KnowledgeRetentionUtils`
 ### Synchronization sequence
 
 1. Edit canonical `get_runtime_state` in Dev.
-2. Call Dev-only `sync_helpers`; it fetches the complete live action set itself.
+2. Call Dev-only `sync_helpers`; it fetches the integration actions itself. Independently establish that the returned action inventory is complete.
 3. Review its `updates` and `blockers`.
 4. After explicit confirmation, write each update through `update_action`.
 5. If a blocker appears or a write fails mid-sync, stop and report updated versus stale actions.

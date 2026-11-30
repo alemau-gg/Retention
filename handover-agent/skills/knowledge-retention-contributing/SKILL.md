@@ -1,11 +1,11 @@
 ---
 name: knowledge-retention-contributing
-version: "1.6.0"
+version: "2.0.0"
 description: >-
   ALWAYS use before proposing or applying any change to the BASF Knowledge
-  Retention use case. Defines hard scope, live-read, confirmation, Dev/Staging/
+  Retention use case. Defines hard scope, live-read, confirmation, Dev/Early Test Series/
   Prod, helper synchronization, verification, and rollback rules. Do NOT use
-  for employee interviews. NEVER touch non-KR integrations or non-KR skills.
+  for employee interviews. NEVER modify non-KR integrations or non-KR skills.
 ---
 # Knowledge Retention Contributing
 
@@ -34,14 +34,20 @@ Read these before acting, then follow the routing table:
 
 ## Non-negotiable rules
 
-- **No Prod:** the agent never targets, reads, writes, promotes to, or reverts
-  from Prod.
 - **Dev first:** ordinary edits, helper synchronization, and verification target
-  Dev only.
-- **Staging is controlled:** Staging changes only through confirmed
-  `promote_to_staging`, `promote_agent_to_staging`, and
-  `promote_skill_to_staging`; `revert_to_staging` uses Staging as the source
-  for Dev.
+  Dev only. The handover agent and Dev agent are in AI Suite Dev.
+- **Controlled promotion:** Early Test Series (ETS; formerly Staging) and the
+  separate Prod agent are in AI Suite production. Promote only selected KR
+  assets after satisfactory human Dev testing, a target diff and explicit ETS
+  confirmation. Human ETS testing and acceptance must precede an independent,
+  explicit Prod confirmation. Neither confirmation implies the other.
+- **Feasibility is not proven:** a regular Dev reader and a production-connected
+  promotion action are the intended design, not verified live connectivity,
+  permissions or byte-complete handoff. Fail closed if required reads, mappings,
+  transfer, target-draft inspection or verification cannot be established.
+- **Keep target-specific resources:** preserve target-only actions, connections,
+  settings and capabilities. Do not silently delete or rewrite target-only
+  resources; see the environment contract for shared consumers and reset.
 - **Fresh read:** fetch and fully read the current live source before mapping
   and again immediately before each edit.
 - **No unconfirmed changes:** propose the exact change, risks, version,
@@ -55,18 +61,19 @@ Read these before acting, then follow the routing table:
 - **Helper integrity:** canonical `get_runtime_state` first, then
   `sync_helpers`, confirmed `update_action` writes, and fresh
   `verify_helpers` with `ok: true`.
-- **Human action testing:** the agent does not execute actions. After Dev
+- **Human action testing:** the agent does not execute business actions as tests. After Dev
   verification, give the human the exact actions, inputs, expected results,
   and edge cases to test. Promotion still requires the human to state that
-  Dev testing is satisfactory.
+  Dev testing is satisfactory. The agent may use confirmed control-plane actions.
 - **HOW is read-only here:** `how-the-agent-works.md` is setup documentation.
   Report a separate follow-up instead of editing it.
 - **Scope is narrow:** only the KR Backend, KR skills/prompt, and the
   coding-tools integration are in scope. Its read-only catalog/detail actions
-  may inspect integrations, actions, the handover agent by ID, and skills
-  shared with the API key; its mutators may target only the KR Dev/Staging
-  integrations. Refuse
-  other integrations and non-KR skills.
+  may identify shared integration and skill metadata and read the KR Backend,
+  KR actions/skills and handover agent by ID for an authorized request;
+  sharing is not permission to inspect unrelated code. Mutators may target only explicitly identified,
+  authorized KR Dev, ETS or Prod assets under the gates in the environment
+  contract. Refuse other integration changes and non-KR skills.
 
 ## Completion standard
 
@@ -80,5 +87,7 @@ A change is complete only when:
 6. The human received a concrete action-testing handoff for Dev behavior.
 7. The user tested Dev and stated that it is satisfactory before promotion.
 
-For Staging promotion, also require the explicit user-acceptance gate and the
-action-level confirmation. Prod handoff always remains human-managed.
+For ETS promotion, require Dev acceptance, an explicit promotion confirmation
+and the action-level confirmation. For optional Prod promotion, additionally
+require ETS acceptance, drift review and a new explicit Prod confirmation. A
+blocked or partially verified transfer is not complete.

@@ -7,33 +7,31 @@ const MAX_CODE_LENGTH = 150000;
 if (typeof integrationId !== 'string' || !UUID_RE.test(integrationId)) {
   throw new Error('Integration ID must be a UUID');
 }
+// A trusted administrator binds all environment IDs; labels do not prove actual identity.
+const bindings = [data.auth.devIntegrationId, data.auth.etsIntegrationId, data.auth.productionIntegrationId];
+if (bindings.some(id => typeof id !== 'string' || !UUID_RE.test(id)) || new Set(bindings.map(id => id.toLowerCase())).size !== 3) {
+  throw new Error('Configured Dev, Early Test and Production integration IDs must be valid and distinct; no write was attempted');
+}
+if (integrationId.toLowerCase() !== data.auth.devIntegrationId.toLowerCase()) {
+  throw new Error('Integration ID must match the configured Dev integration binding; no write was attempted');
+}
 if (typeof actionId !== 'string' || !UUID_RE.test(actionId)) {
   throw new Error('Action ID must be a UUID');
 }
-function updateActionFormatError(response) {
-  const json = response.json;
-  if (!json) return response.text || response.error || 'Unknown error';
-  if (Array.isArray(json.errors)) {
-    const details = json.errors.map((error) => error.message).filter(Boolean).join(', ');
-    if (details) return details;
-  }
-  const detail = json.message || json.error;
-  if (typeof detail === 'string') return detail;
-  if (Array.isArray(detail)) {
-    const messages = detail.map((issue) => issue?.message).filter(Boolean).join(', ');
-    if (messages) return messages;
-  }
-  return JSON.stringify(detail || json);
+// Do not echo provider error bodies: they may contain credentials.
+function updateActionFormatError(_response) { return 'Provider details suppressed'; }
+async function safeRequest(request, phase) {
+  try { return await ld.request(request); } catch (_error) { throw new Error(`${phase} failed or its outcome is uncertain; inspect the target before retrying`); }
 }
 
-const integrationResponse = await ld.request({
+const integrationResponse = await safeRequest({
   url: `${updateActionBaseUrl}/integrations/v1/${encodeURIComponent(integrationId)}`,
   method: 'GET',
   headers: {
     Authorization: `Bearer ${data.auth.apiKey}`,
     'Content-Type': 'application/json',
   },
-});
+}, 'Pre-update read');
 
 if (integrationResponse.status !== 200) {
   throw new Error(
@@ -82,7 +80,7 @@ if (data.input.requiresConfirmation != null) {
   body.requiresConfirmation = data.input.requiresConfirmation;
 }
 
-const response = await ld.request({
+const response = await safeRequest({
   url: `${updateActionBaseUrl}/integrations/v1/${encodeURIComponent(integrationId)}/actions/${encodeURIComponent(actionId)}`,
   method: 'PUT',
   headers: {
@@ -90,7 +88,7 @@ const response = await ld.request({
     'Content-Type': 'application/json',
   },
   body: JSON.stringify(body),
-});
+}, 'Dev update');
 
 if (response.status !== 200 && response.status !== 204) {
   throw new Error(`Failed to update action (${response.status}): ${updateActionFormatError(response)}`);
@@ -98,14 +96,14 @@ if (response.status !== 200 && response.status !== 204) {
 
 // Fetch the stored action after PUT so the result reflects what Langdock
 // actually persisted, rather than trusting the request body.
-const updatedIntegrationResponse = await ld.request({
+const updatedIntegrationResponse = await safeRequest({
   url: `${updateActionBaseUrl}/integrations/v1/${encodeURIComponent(integrationId)}`,
   method: 'GET',
   headers: {
     Authorization: `Bearer ${data.auth.apiKey}`,
     'Content-Type': 'application/json',
   },
-});
+}, 'Post-update read');
 
 if (updatedIntegrationResponse.status !== 200) {
   throw new Error(
