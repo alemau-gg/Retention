@@ -54,7 +54,12 @@ Read these before acting, then follow the routing table:
   verification, and reversal, then wait for explicit confirmation in the
   current conversation.
 - **Stack, do not overwrite:** apply the smallest change to the latest
-  API-fetched source and preserve unrelated code.
+  verified source and preserve unrelated code and content. For Dev agent or KR
+  skill content, use the existing regular Dev-connected Langdock integration's
+  Get/Update actions and independently verify the stored result. Agent draft
+  publishing is separate; skill file import replaces the full file set. Follow
+  the explicit safeguards in the environment contract. Tool availability,
+  attachment, draft readback, file transport and permissions remain unverified.
 - **Functional change log only:** the separate package-level functional change
   log tracks integration and runtime-skill changes. Do not read or update it
   when changing this contributing skill or other process documentation.

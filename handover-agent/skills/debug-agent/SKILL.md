@@ -56,7 +56,10 @@ For prompt- or skill-related reports:
    otherwise draft. It does not expose a selector or prove which version was
    tested, and it projects and bounds fields. If version, completeness, or access
    is unknown, say so and obtain authorized evidence or request redacted material;
-   do not present a draft as the active prompt or guess a fix.
+   do not present a draft as the active prompt or guess a fix. The regular Dev
+   Langdock **Get agent** action also exposes no draft-version selector; it does
+   not independently verify the current unpublished draft. Obtain a permitted
+   version-aware read or a human-inspected draft before asserting draft behavior.
 4. Identify whether the correction belongs in the prompt, the skill, or both,
    then identify the exact rule, omission, or ambiguity that could produce the
    behavior.

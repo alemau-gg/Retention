@@ -23,8 +23,27 @@ def read_json(path):
         errors.append(f"Cannot read {path.relative_to(ROOT)}: {exc}")
         return None
 
+package_root = ROOT / "repackaged-integrations"
+latest = package_root / "latest"
+# Standard unittest/module imports create bytecode here. It is not an upload
+# bundle; allow only ordinary cache files, never other version directories.
+root_dirs = {p.name for p in package_root.iterdir() if p.is_dir()}
+check(root_dirs - {"__pycache__"} == {"latest"}, f"Unexpected package-root directories: {sorted(root_dirs)}")
+cache = package_root / "__pycache__"
+if cache.exists():
+    check(not cache.is_symlink() and cache.is_dir() and all(
+        p.is_file() and not p.is_symlink() and p.suffix == ".pyc" for p in cache.iterdir()
+    ), "Unexpected contents in Python bytecode cache")
+latest_dirs = {p.name for p in latest.iterdir() if p.is_dir()} if latest.is_dir() else set()
+check(latest_dirs == set(PACKAGES), f"Package inventory mismatch: expected {sorted(PACKAGES)}, got {sorted(latest_dirs)}")
+
 for name, source in PACKAGES.items():
     bundle = ROOT / "repackaged-integrations/latest" / name
+    expected_entries = {"actions", "manifest.json"}
+    if (source / "authTest.js").exists():
+        expected_entries.add("authTest.js")
+    actual_entries = {p.name for p in bundle.iterdir()} if bundle.is_dir() else set()
+    check(actual_entries == expected_entries, f"{name}: unexpected or missing package entries: {sorted(actual_entries ^ expected_entries)}")
     manifest = read_json(source / "manifest.json")
     packaged = read_json(bundle / "manifest.json")
     if not isinstance(manifest, dict):
@@ -49,6 +68,8 @@ for name, source in PACKAGES.items():
         location = bundle / "actions" / slug / "latest"
         check(read_json(location / "action_manifest.json") == action,
               f"{name}/{slug}: action manifest differs from source")
+        version_entries = {p.name for p in location.iterdir()} if location.is_dir() else set()
+        check(version_entries == {"code.js", "action_manifest.json"}, f"{name}/{slug}: unexpected or missing latest files: {sorted(version_entries)}")
         src_code, dst_code = source / "actions" / (slug + ".js"), location / "code.js"
         try:
             check(src_code.read_bytes() == dst_code.read_bytes(), f"{name}/{slug}: code differs from source")

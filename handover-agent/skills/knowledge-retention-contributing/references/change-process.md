@@ -95,7 +95,7 @@ Apply only mapped changes:
 
 - `update_action` on Dev for ordinary action edits
 - a separately confirmed, feasible promotion or revert action for selected assets
-- the mapped KR skill or prompt process for content changes
+- the regular Dev-connected Langdock integration’s **Get agent** / **Update agent** or **Get skill** / **Get skill file** / **Update skill** workflow for approved KR agent or skill content changes; see the environment contract for draft verification, separate publishing and complete-file-set import safeguards
 - no Prod write except a separately confirmed, permitted ETS-to-Prod promotion
   after human ETS acceptance and drift review
 
@@ -137,8 +137,10 @@ The coding-tools read actions are non-mutating and require no confirmation,
 but they still use only documented Langdock endpoint paths, never return the
 API key, and never accept an HTTP method, path, or upstream URL from the
 caller. Access is controlled by which agents, integrations, and skills are
-shared with the API key. Agent lookup is by ID because the
-documented Agent API has no workspace-wide list endpoint. Skill file reads
+shared with the API key. Coding-tools agent lookup is by ID; the regular
+Langdock integration separately offers **List agents** for accessible summaries.
+Use summaries only to identify the KR target; do not request full details for
+unrelated agents or assume the list is a complete workspace inventory. Skill file reads
 must reject absolute paths, drive prefixes, control characters, backslashes,
 dot segments, unsupported extensions, and files over 512 KB.
 

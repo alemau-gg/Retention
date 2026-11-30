@@ -92,6 +92,92 @@ integration is separate and is not the promotion mechanism.
    Perform fresh readback and report discrepancies. If any gate, mapping, read,
    permission or transfer is unavailable, stop; do not claim a release occurred.
 
+## Dev agent and KR skill content: regular Langdock actions
+
+This workflow is performed by the handover agent itself through the existing
+**regular Dev-connected Langdock integration**, not by adding a coding-tools
+mutator or infrastructure. Confirm the attached actions, connection, Dev
+workspace, exact KR asset identity and edit permissions before starting. The
+following action names are in the integration catalog, not proof they are
+attached or usable in this installation. A production-connected promotion action
+is not the Dev editor, and the separate Dataverse Admin integration is not a
+release or content-edit tool.
+
+1. **Identify and read.** Use **Get agent** for the selected Dev agent or **Get
+   skill** for the selected KR skill; use **Get skill file** with each exact path
+   when relevant, and identify all affected references and shared consumers.
+   Verify the exact current content, dependencies, target and version. Regular
+   Get agent exposes `agentId` and `includeDetails`, but no draft version selector;
+   `includeDetails` does not select a draft. The public Agent GET defaults to the
+   published version when present, otherwise the draft. Obtain the actual current
+   Dev draft through an authorized version-aware read or human builder inspection
+   before editing. A default Get agent result, absent field, stale document or
+   incomplete read is not proof of the current draft. If a necessary reliable
+   draft or skill read is unavailable, stop rather than inventing the base.
+2. **Propose and confirm.** Show the precise before/after, affected references,
+   dependencies, shared consumers, risk, verification and recovery. Obtain explicit
+   approval for this specific Dev edit in the current conversation. Re-read the
+   verified current source immediately before writing; stop and remap on drift.
+3. **Update agent draft.** Use regular **Update agent** with `agentId` and only
+   explicitly approved changed fields, for example `instruction` or `description`.
+   The catalog takes strings: only an explicitly approved empty string clears
+   either field. Omit unrelated fields and `access`; access updates apply
+   immediately. Provided arrays such as actions, conversation starters, skill IDs,
+   subagents and workflows replace entire arrays, not merge. Never reconstruct
+   an array from a published or incomplete projection: retain all intended entries,
+   connections and confirmation settings, disclose omitted/deleted-reference risk,
+   and stop if complete preservation cannot be established. If an array replacement
+   is necessary, show its entire contents and obtain specific approval.
+4. **Verify draft; separately publish only if requested.** Update changes the
+   draft, not the active version. Do not equate an update result or default Get
+   agent read with a verified draft: use an authorized version-aware read or have
+   a human inspect the full resulting draft and report the evidence. If that is
+   unavailable, report the draft update as unverified, stop and do not publish.
+   Before **Publish agent**, a human must inspect the entire draft, including
+   unrelated and API-invisible changes; coordinate a halt to concurrent editing,
+   show impact and obtain a fresh explicit Dev publication confirmation. Publishing
+   activates the entire draft; it is not ETS or Prod promotion and does not approve
+   either. Re-read the published version and compare the intended content when
+   supported. If an uncertain result occurs, inspect before retrying; no atomic
+   compare-and-swap is established.
+5. **Update skill metadata or instructions.** Prefer regular **Update skill**
+   with `skillId` and only the approved `instructions`, `description` or other
+   intended metadata; omit unrelated fields and `integrationIds` unless the full
+   replacement is explicitly intended and approved. This action does not accept a
+   supporting-file set. Re-read with **Get skill** and relevant **Get skill file**
+   calls to compare changed content and retained files; surface missing evidence.
+   Skill updates are not an agent draft publication, and shared consumers may see
+   changes: assess their impact and secure approval first.
+6. **Update supporting files only with a safe full-set import.** Regular **Import
+   skill** accepts a file, `fileType` (`md` or `zip`), `mode` (`upsert` to update
+   by slug) and optional `integrationIds`. Upserting replaces the whole stored
+   file set, and can create a new skill if no matching editable slug exists.
+   Independently verify the exact target ID/slug and workspace; obtain current
+   root `SKILL.md`, full inventory, every existing file byte and intended mapping;
+   retain all unchanged/target-only supporting files and integrations. The
+   regular Get skill catalog promises paths, not necessarily checksums or sizes;
+   use only integrity evidence actually returned. Get skill file provides text,
+   not a reliable binary copy. Stop if files or metadata are unreadable,
+   incomplete, unsupported, binary or cannot be reproduced, if archive transport
+   is unavailable, or if target identification/routing is ambiguous. Never
+   silently remove files. Show the complete replacement manifest, file/content
+   diff and risks; obtain separate explicit full-replacement approval, then use
+   **Import skill** only if safe transport and preservation are established.
+   Re-read metadata and each file to verify contents and mappings. The public API
+   says unsupported archive types can be skipped; a nominal success is not proof
+   of preserving every file. Report partial or uncertain outcomes and reconcile
+   before retrying.
+
+Public references: [Agent GET](https://docs.langdock.com/en/developer/agents-api/agent-get),
+[Agent Update](https://docs.langdock.com/en/developer/agents-api/agent-update),
+[Agent Publish](https://docs.langdock.com/en/developer/agents-api/agent-publish),
+[Update Skill](https://docs.langdock.com/api-endpoints/skills/update-skill), and
+[Import Skill](https://docs.langdock.com/api-endpoints/skills/import-skill).
+Public API contracts do not prove the regular action wrapper exposes every API
+parameter, or establish live permissions, attachment, file transport or behavior.
+After Dev verification, give the human a concrete test handoff and require
+satisfactory Dev acceptance before the separately confirmed ETS release.
+
 ## Asset-specific safeguards
 
 - **Actions:** transfer selected names, slugs, descriptions, complete code,
@@ -276,8 +362,11 @@ an offline-tested repository contract, not proof it is deployed or live-compatib
 3. For selected fields supply `copyFields`: `instruction`, `description`,
    `emojiIcon`, `temperature`, `conversationStarters`, `model`, `webSearchEnabled`,
    `imageGenerationEnabled`, or `extendedThinking`. At least one field or action
-   mapping is required. Null/incompatible values or values outside the documented
-   write limits are rejected. Unselected target settings and skill/knowledge
+   mapping is required. Selected null `instruction` or `description` is sent as an
+   empty string to clear it; readback accepts null or empty only for a selected
+   clear. Null `emojiIcon` is passed as null; incompatible values and values
+   outside the supported write limits are rejected. The live representation
+   after a clear is unverified. Unselected target settings and skill/knowledge
    attachments are not copied. If action changes are desired, explicitly map every
    visible source action UUID to a vetted target UUID in `actionMappings`, verify
    target action, integration, connection, permission and scope manually, set
@@ -356,8 +445,10 @@ supported syntax; this is not an arbitrary YAML or byte-preserving round trip.
 It checks the reviewed target against a fresh target read and requires a
 complete, unambiguous visible target-slug catalog result before import, then
 checks mapped integration IDs are readable via the target connection. Detail
-and catalog reads reject known continuation links, tokens and pagination signals
-as well as unsupported pagination/page-info structures. Neither
+reads reject known continuation indicators; catalog reads follow valid `nextCursor`
+values up to 20 pages and reject repeated or invalid cursors, duplicate identities
+and unsupported pagination signals or structures. An absent or null cursor is
+terminal. Neither
 visibility nor ID reachability proves global slug uniqueness, correct workspace,
 intended mapping or provider import routing. Shared integration bindings are
 explicit references, not edits to those integrations; review shared-consumer
