@@ -9,7 +9,7 @@
     {
       "slug": "apiKey",
       "label": "API key",
-      "description": "Need an API key? Create one in Workspace Settings > Products > API and enable the Integrations API scope. See [Langdock API key best practices](https://docs.langdock.com/en/admin/ai-adoption-and-rollout/best-practices/api-key-best-practices).",
+      "description": "Create an API key in Workspace Settings > Products > API with the needed Integrations API and Agents API scopes. Agent GET also requires access to the agent; draft GET, update and publish require edit access. Verify the key, agent sharing and permissions for each workspace. See [API key best practices](https://docs.langdock.com/en/admin/ai-adoption-and-rollout/best-practices/api-key-best-practices).",
       "placeholder": null,
       "type": "PASSWORD",
       "required": true,
@@ -23,13 +23,76 @@
       "type": "TEXT",
       "required": false,
       "maxLength": null
+    },
+    {
+      "slug": "devIntegrationId",
+      "label": "Trusted Dev integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "etsIntegrationId",
+      "label": "Trusted Early Test integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "productionIntegrationId",
+      "label": "Trusted Production integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "agentEnvironmentBindings",
+      "label": "Trusted agent environment bindings",
+      "description": "JSON object with nonempty Dev, Early Test Series and Production arrays of unique UUIDs. Required for agent inspection, preparation and publication. An administrator must independently verify every workspace and binding.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "skillEnvironmentBindings",
+      "label": "Trusted skill environment bindings",
+      "description": "JSON object with Dev, Early Test Series and Production arrays of unique UUIDs. Required for skill transfer; source and target must be included in their environments. An administrator must independently verify every workspace and binding.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "agentSharedIntegrationBindings",
+      "label": "Trusted shared integration bindings",
+      "description": "Legacy configuration retained for compatibility; the revised agent promotion action does not check this binding. Independently validate mapped target action IDs, integration scope and connections.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "skillIntegrationEnvironmentBindings",
+      "label": "Trusted skill integration bindings",
+      "description": "Required JSON object with disjoint integration UUID arrays keyed Dev, Early Test Series, Production and Shared. Verify each workspace and mapping independently.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
     }
   ],
   "actions": [
     {
       "slug": "update_action",
       "name": "Update action",
-      "description": "Updates an existing action's name, description, code, or input fields",
+      "description": "Updates an existing Dev action only when its integration matches the administrator-configured Dev binding; requires explicit confirmation.",
       "activeLabel": "Updating action",
       "doneLabel": "Updated action",
       "failedLabel": "Failed to update action",
@@ -40,7 +103,7 @@
         {
           "slug": "integrationId",
           "label": "Integration ID",
-          "description": "UUID of the integration containing the action",
+          "description": "UUID matching the administrator-configured Dev integration binding; never use an Early Test or Production ID.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
@@ -92,20 +155,20 @@
         {
           "slug": "code",
           "label": "Code",
-          "description": "New JavaScript code, up to 10000 characters. Available globals: data.input (user inputs), data.auth (credentials), env (workspace env vars), ld.request (HTTP).",
+          "description": "New JavaScript code, up to 150000 characters. Available globals: data.input (user inputs), data.auth (credentials), env (workspace env vars), ld.request (HTTP).",
           "placeholder": null,
           "type": "MULTI_LINE_TEXT",
           "required": false,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 10000,
+          "maxLength": 150000,
           "jsonSchema": null
         },
         {
           "slug": "inputFields",
           "label": "Input fields",
-          "description": "New parameter definitions. Replaces the action's full input-field list.",
+          "description": "New parameter definitions replace the full list. Include existing field and option UUIDs from an edit-oriented read; required for existing identities. New IDs are provider-assigned and must be checked on readback.",
           "placeholder": null,
           "type": "OBJECT",
           "required": false,
@@ -113,7 +176,7 @@
           "allowMultiSelect": null,
           "allowMultiFile": false,
           "maxLength": null,
-          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"slug\":{\"type\":\"string\"},\"label\":{\"type\":\"string\",\"maxLength\":100},\"type\":{\"type\":\"string\",\"enum\":[\"TEXT\",\"MULTI_LINE_TEXT\",\"NUMBER\",\"BOOLEAN\",\"SELECT\",\"PASSWORD\",\"VECTOR\",\"OBJECT\",\"FILE\",\"ID\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"placeholder\":{\"type\":\"string\",\"maxLength\":200},\"required\":{\"type\":\"boolean\"},\"order\":{\"type\":\"integer\",\"minimum\":0},\"options\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"label\",\"value\"]}},\"allowMultiSelect\":{\"type\":\"boolean\"},\"contextActionId\":{\"type\":\"string\"},\"jsonSchema\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"label\"]}}"
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"slug\":{\"type\":\"string\"},\"label\":{\"type\":\"string\",\"maxLength\":100},\"type\":{\"type\":\"string\",\"enum\":[\"TEXT\",\"MULTI_LINE_TEXT\",\"NUMBER\",\"BOOLEAN\",\"SELECT\",\"PASSWORD\",\"VECTOR\",\"OBJECT\",\"FILE\",\"ID\"]},\"description\":{\"type\":\"string\",\"maxLength\":500},\"placeholder\":{\"type\":\"string\",\"maxLength\":200},\"required\":{\"type\":\"boolean\"},\"order\":{\"type\":\"integer\",\"minimum\":0},\"options\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"label\",\"value\"]}},\"allowMultiSelect\":{\"type\":\"boolean\"},\"contextActionId\":{\"type\":\"string\"},\"jsonSchema\":{\"type\":[\"string\",\"null\"]},\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"label\"]}}"
         },
         {
           "slug": "requiresConfirmation",
@@ -159,7 +222,7 @@
     {
       "slug": "verify_helpers",
       "name": "Verify helpers",
-      "description": "Fetches a fresh integration and verifies KnowledgeRetentionUtils helper consistency, action coverage, action slugs, and sandbox restrictions.",
+      "description": "Checks helper consistency, action slugs, and sandbox restrictions for returned non-admin actions. Does not verify expected action inventory or release success; establish inventory and release checks independently.",
       "activeLabel": "Verifying helpers",
       "doneLabel": "Verified helpers",
       "failedLabel": "Failed to verify helpers",
@@ -184,19 +247,41 @@
     },
     {
       "slug": "promote_to_staging",
-      "name": "Promote to Staging",
-      "description": "Mirrors the Dev Knowledge Retention integration into Staging after the user confirms that Dev testing is satisfactory. Run this before promote_agent_to_staging and promote_skill_to_staging.",
-      "activeLabel": "Promoting to Staging",
-      "doneLabel": "Promoted to Staging",
-      "failedLabel": "Failed to promote to Staging",
+      "name": "Promote selected integration actions",
+      "description": "Transfers selected verified source action content to the configured Early Test or Production target without deleting target-only actions. Requires an independently reviewed target snapshot and source digests. Native confirmation is required for every execution; Production also requires recorded Early Test acceptance. Payload fidelity and live permissions must be verified before use. Updates replace complete target input-field schemas but refuse to write if a target-only field or option would be removed. Separately approved manual handling is needed for intended deletions.",
+      "activeLabel": "Promoting selected actions",
+      "doneLabel": "Action transfer finished; inspect result",
+      "failedLabel": "Action transfer failed",
       "nativeActionType": "NONE",
       "actionType": "API",
       "requiresConfirmation": true,
       "inputFields": [
         {
-          "slug": "devIntegrationId",
-          "label": "Dev integration ID",
-          "description": "UUID of the Dev Knowledge Retention integration. Never use a Prod ID.",
+          "slug": "sourceEnvironment",
+          "label": "Source environment",
+          "description": "Dev for Early Test; Early Test Series for Production.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": true,
+          "options": [
+            {
+              "label": "Dev",
+              "value": "Dev"
+            },
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceIntegrationId",
+          "label": "Source integration ID",
+          "description": "UUID of configured source integration.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
@@ -207,12 +292,99 @@
           "jsonSchema": null
         },
         {
-          "slug": "stagingIntegrationId",
-          "label": "Staging integration ID",
-          "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+          "slug": "sourceActions",
+          "label": "Complete selected source actions",
+          "description": "Complete untruncated reader action objects, including transferComplete and transferDigest. Select only intended actions.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"
+        },
+        {
+          "slug": "sourceDigests",
+          "label": "Independent source digests",
+          "description": "Object mapping each selected slug to the transferDigest copied independently from the original trusted reader response.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}"
+        },
+        {
+          "slug": "targetEnvironment",
+          "label": "Target environment",
+          "description": "Must match the administrator-configured target ID.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": true,
+          "options": [
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            },
+            {
+              "label": "Production",
+              "value": "Production"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "targetIntegrationId",
+          "label": "Target integration ID",
+          "description": "UUID matching the configured target environment.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "expectedTargetActions",
+          "label": "Reviewed full target action snapshot",
+          "description": "Full, freshly read target actions array reviewed with the user; action rejects drift.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"
+        },
+        {
+          "slug": "sourceVerified",
+          "label": "Source verification attested",
+          "description": "True only after independent verification of complete source content, provenance, digest copying and handoff.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "productionAcceptance",
+          "label": "Early Test acceptance evidence",
+          "description": "Required for Production. Record human test and acceptance; this is not a substitute for separate confirmation.",
+          "placeholder": null,
+          "type": "MULTI_LINE_TEXT",
+          "required": false,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
@@ -223,141 +395,568 @@
     },
     {
       "slug": "promote_agent_to_staging",
-      "name": "Promote agent to Staging",
-      "description": "Copies the published Dev agent into the Staging agent and publishes it: instruction, description, emoji, model, creativity, conversation starters, capabilities, and actions. Dev integration actions are remapped to the Staging action with the same slug. Keeps the Staging name, knowledge folders, and attachments. Run promote_to_staging first. Stops without changes if a Staging action is missing.",
-      "activeLabel": "Promoting agent to Staging",
-      "doneLabel": "Promoted agent to Staging",
-      "failedLabel": "Failed to promote agent to Staging",
+      "name": "Prepare or publish agent",
+      "description": "Inspect a visible agent snapshot, prepare selected fields and optionally mapped actions, then separately publish the reviewed entire target draft. Native confirmation and applicable release gates apply. Action-array replacement can drop missing/deleted IDs omitted by GET. Actual live permissions and behavior remain unverified.",
+      "activeLabel": "Processing agent release",
+      "doneLabel": "Agent release step finished; inspect outcome",
+      "failedLabel": "Agent release step failed",
       "nativeActionType": "NONE",
       "actionType": "API",
       "requiresConfirmation": true,
       "inputFields": [
         {
-          "slug": "devAgentId",
-          "label": "Dev agent ID",
-          "description": "UUID of the Dev agent to copy from. Its published version is copied.",
+          "slug": "operation",
+          "label": "Release step",
+          "description": "inspect reads a snapshot; prepare (default) changes the draft; publish separately publishes the reviewed entire current target draft.",
           "placeholder": null,
-          "type": "TEXT",
-          "required": true,
-          "options": null,
+          "type": "SELECT",
+          "required": false,
+          "options": [
+            {
+              "label": "Inspect",
+              "value": "inspect"
+            },
+            {
+              "label": "Prepare",
+              "value": "prepare"
+            },
+            {
+              "label": "Publish",
+              "value": "publish"
+            }
+          ],
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "stagingAgentId",
-          "label": "Staging agent ID",
-          "description": "UUID of the Staging agent to overwrite. Never use a Prod ID.",
+          "slug": "targetEnvironment",
+          "label": "Target environment",
+          "description": "Inspect: Dev, Early Test Series or Production; prepare/publish: Early Test Series or Production. Must match trusted environment binding.",
           "placeholder": null,
-          "type": "TEXT",
+          "type": "SELECT",
           "required": true,
-          "options": null,
+          "options": [
+            {
+              "label": "Dev",
+              "value": "Dev"
+            },
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            },
+            {
+              "label": "Production",
+              "value": "Production"
+            }
+          ],
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "devIntegrationId",
-          "label": "Dev integration ID",
-          "description": "UUID of the Dev Knowledge Retention integration. Actions from it are mapped to the Staging action with the same slug. Never use a Prod ID.",
+          "slug": "targetAgentId",
+          "label": "Target agent ID",
+          "description": "UUID matching the target environment binding.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "stagingIntegrationId",
-          "label": "Staging integration ID",
-          "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+          "slug": "inspectVersion",
+          "label": "Version to inspect",
+          "description": "Inspect only: draft (default) or published.",
+          "type": "SELECT",
           "placeholder": null,
-          "type": "TEXT",
-          "required": true,
+          "required": false,
+          "options": [
+            {
+              "label": "Draft",
+              "value": "draft"
+            },
+            {
+              "label": "Published",
+              "value": "published"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "inspectIncludeIcon",
+          "label": "Include icon in inspection",
+          "description": "Inspect only: default true for target snapshot; set false when capturing expectedSourceAgent for a same-key source read.",
+          "type": "BOOLEAN",
+          "placeholder": null,
+          "required": false,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceEnvironment",
+          "label": "Source environment",
+          "description": "Prepare only: Dev for Early Test; Early Test Series for Production.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": false,
+          "options": [
+            {
+              "label": "Dev",
+              "value": "Dev"
+            },
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceAgentId",
+          "label": "Source agent ID",
+          "description": "Prepare only: UUID of the independently verified source agent.",
+          "placeholder": null,
+          "type": "TEXT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceReadMode",
+          "label": "Source read mode",
+          "description": "Prepare only: supplied content or same-key when target key is authorized to read source.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": false,
+          "options": [
+            {
+              "label": "supplied",
+              "value": "supplied"
+            },
+            {
+              "label": "same-key",
+              "value": "same-key"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceVersion",
+          "label": "Source version",
+          "description": "Prepare: draft or published; defaults to Dev draft and Early Test published. In supplied mode this is a caller assertion, not a version check: independently verify the tested source.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": false,
+          "options": [
+            {
+              "label": "Draft",
+              "value": "draft"
+            },
+            {
+              "label": "Published",
+              "value": "published"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceAgent",
+          "label": "Reviewed supplied source snapshot",
+          "description": "Prepare in supplied mode: reviewed source content. Bundled get_agent cannot select Dev draft and projects/bounds fields; selected untruncated fields may be usable only after independently verifying source version, bytes and unreturned settings.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "expectedSourceAgent",
+          "label": "Reviewed source snapshot",
+          "description": "Prepare in same-key mode: exact reviewed raw source GET result for drift comparison.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "sourceVerified",
+          "label": "Source verification attested",
+          "description": "Prepare only: true after independent source/version, provenance, completeness and handoff review. Not proof.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "expectedTargetDraft",
+          "label": "Reviewed visible draft snapshot",
+          "description": "Fresh reviewed raw Agent GET version=draft snapshot, with includeIcon=true, for this step. Human review of the whole draft in the builder is also required because GET omits some content.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "targetDraftVerified",
+          "label": "Target draft verification attested",
+          "description": "True only after independent human review of the whole target draft, including API-invisible content; an assertion is not proof.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "noConcurrentEditsConfirmed",
+          "label": "Concurrent edit freeze confirmed",
+          "description": "Required for prepare and publish. Halt concurrent edits during review and operation; no documented atomic compare-and-swap eliminates races.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "copyFields",
+          "label": "Selected editable agent fields",
+          "description": "Prepare only: selected supported source fields, or omit if mapping actions. Allowed: instruction, description, emojiIcon, temperature, conversationStarters, model, webSearchEnabled, imageGenerationEnabled, extendedThinking.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"string\"}}"
+        },
+        {
+          "slug": "actionMappings",
+          "label": "Action ID mappings",
+          "description": "Prepare only: optional mapping of every visible source action UUID to a vetted target action UUID. Nonempty map replaces the entire actions array and requires separate actionReplacementConfirmed; missing/deleted references omitted by GET can be dropped.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "actionMappingVerified",
+          "label": "Action mappings reviewed",
+          "description": "Prepare with nonempty actionMappings only: true after human verification of every intended target action, integration, connection, permission and scope. This assertion is not proof.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "actionReplacementConfirmed",
+          "label": "Action-array replacement confirmed",
+          "description": "Prepare with actionMappings only: separate approval of full-array replacement and risk of dropping missing/deleted references invisible to GET.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "writeConfirmed",
+          "label": "Draft change confirmed",
+          "description": "Prepare only: true after explicit confirmation of the reviewed target draft change. Native confirmation is also required.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "devTestAcceptance",
+          "label": "Dev test acceptance evidence",
+          "description": "Required for Early Test prepare and publish. Record human Dev testing and acceptance; not a substitute for ETS write or native confirmation.",
+          "placeholder": null,
+          "type": "MULTI_LINE_TEXT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "productionAcceptance",
+          "label": "Early Test acceptance evidence",
+          "description": "Required for Production. Record human test and acceptance; not a substitute for the separate production and action confirmations.",
+          "placeholder": null,
+          "type": "MULTI_LINE_TEXT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "publishConfirmed",
+          "label": "Publish whole draft confirmed",
+          "description": "Publish only: separate explicit confirmation after human review of the entire target draft in the builder and fresh snapshot.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "publishDescription",
+          "label": "Publication note",
+          "description": "Publish only: optional nonempty note, at most 100 characters.",
+          "placeholder": null,
+          "type": "TEXT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": 100,
           "jsonSchema": null
         }
       ]
     },
     {
       "slug": "promote_skill_to_staging",
-      "name": "Promote skill to Staging",
-      "description": "Copies a Dev skill into its Staging counterpart: description, instructions, and every stored file, replacing Staging's files. Keeps the Staging name and slug, and maps the Dev integration to the Staging one. Reads all Dev files before writing, so an unreadable file stops the transfer without changes.",
-      "activeLabel": "Promoting skill to Staging",
-      "doneLabel": "Promoted skill to Staging",
-      "failedLabel": "Failed to promote skill to Staging",
+      "name": "Transfer selected skill",
+      "description": "Transfers a complete skill snapshot to a reviewed Early Test or Production target, preserving target-only supporting files and integration IDs; inspect the result. Live import, replacement, readback and permissions remain unverified.",
+      "activeLabel": "Transferring skill",
+      "doneLabel": "Skill transfer finished; inspect outcome",
+      "failedLabel": "Skill transfer failed",
       "nativeActionType": "NONE",
       "actionType": "API",
       "requiresConfirmation": true,
       "inputFields": [
         {
-          "slug": "devSkillId",
-          "label": "Dev skill ID",
-          "description": "UUID of the Dev skill to copy from.",
+          "slug": "sourceEnvironment",
+          "label": "Source environment",
+          "description": "Dev for Early Test; Early Test Series for Production.",
           "placeholder": null,
-          "type": "TEXT",
+          "type": "SELECT",
           "required": true,
-          "options": null,
+          "options": [
+            {
+              "label": "Dev",
+              "value": "Dev"
+            },
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            }
+          ],
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "stagingSkillId",
-          "label": "Staging skill ID",
-          "description": "UUID of the Staging skill to overwrite. Never use a Prod ID.",
+          "slug": "sourceSkillId",
+          "label": "Source skill ID",
+          "description": "UUID of the independently verified in-scope source skill.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "devIntegrationId",
-          "label": "Dev integration ID",
-          "description": "UUID of the Dev Knowledge Retention integration. Actions from it are mapped to the Staging action with the same slug. Never use a Prod ID.",
+          "slug": "sourceMode",
+          "label": "Source read mode",
+          "description": "Use supplied content for cross-workspace transfer; same-key requires independently verified source read access.",
           "placeholder": null,
-          "type": "TEXT",
+          "type": "SELECT",
           "required": true,
-          "options": null,
+          "options": [
+            {
+              "label": "supplied",
+              "value": "supplied"
+            },
+            {
+              "label": "same-key",
+              "value": "same-key"
+            }
+          ],
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
           "jsonSchema": null
         },
         {
-          "slug": "stagingIntegrationId",
-          "label": "Staging integration ID",
-          "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+          "slug": "sourceSnapshot",
+          "label": "Complete supplied source snapshot",
+          "description": "Complete independently reviewed source snapshot, including root SKILL.md, supporting file bytes, lengths, SHA-256 and metadata. Required in both modes; same-key source is compared against it.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "targetEnvironment",
+          "label": "Target environment",
+          "description": "Must match the trusted target environment binding.",
+          "placeholder": null,
+          "type": "SELECT",
+          "required": true,
+          "options": [
+            {
+              "label": "Early Test Series",
+              "value": "Early Test Series"
+            },
+            {
+              "label": "Production",
+              "value": "Production"
+            }
+          ],
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "targetSkillId",
+          "label": "Target skill ID",
+          "description": "UUID matching the target environment binding.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
-          "maxLength": 36,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "expectedTargetSnapshot",
+          "label": "Reviewed complete target snapshot",
+          "description": "Fresh reviewed target metadata, root SKILL.md and complete supporting file contents, lengths and SHA-256 values.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "integrationMappings",
+          "label": "Integration ID mappings",
+          "description": "Object mapping every source integration UUID to its intended target integration UUID, including explicit identity mappings.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "sourceVerified",
+          "label": "Source verification attested",
+          "description": "True only after independent verification of source completeness, provenance, version and handoff.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "productionAcceptance",
+          "label": "Early Test acceptance evidence",
+          "description": "Required for Production. Record human test and acceptance; not a substitute for the separate production and action confirmations.",
+          "placeholder": null,
+          "type": "MULTI_LINE_TEXT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
           "jsonSchema": null
         }
       ]
     },
     {
       "slug": "revert_to_staging",
-      "name": "Revert to Staging",
-      "description": "Mirrors the stable Staging Knowledge Retention integration back into Dev after the user confirms that Dev should be reset.",
-      "activeLabel": "Reverting Dev to Staging",
-      "doneLabel": "Reverted Dev to Staging",
-      "failedLabel": "Failed to revert Dev to Staging",
+      "name": "Reset Dev from Early Test",
+      "description": "Reset every action in the complete Early Test baseline into Dev after reviewing and separately confirming the full diff; retain Dev-only actions and report partial results. Permissions and payload fidelity must be verified before use. Updates replace complete target input-field schemas but refuse to write if a target-only field or option would be removed. Separately approved manual handling is needed for intended deletions.",
+      "activeLabel": "Resetting Dev",
+      "doneLabel": "Dev reset finished; inspect result",
+      "failedLabel": "Dev reset failed",
       "nativeActionType": "NONE",
       "actionType": "API",
       "requiresConfirmation": true,
@@ -365,7 +964,7 @@
         {
           "slug": "devIntegrationId",
           "label": "Dev integration ID",
-          "description": "UUID of the Dev Knowledge Retention integration. Never use a Prod ID.",
+          "description": "UUID matching the trusted configured Dev integration ID.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
@@ -377,11 +976,89 @@
         },
         {
           "slug": "stagingIntegrationId",
-          "label": "Staging integration ID",
-          "description": "UUID of the Staging Knowledge Retention integration. Never use a Prod ID.",
+          "label": "Early Test integration ID",
+          "description": "UUID matching the configured Early Test integration binding.",
           "placeholder": null,
           "type": "TEXT",
           "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "sourceIntegration",
+          "label": "Complete Early Test source snapshot",
+          "description": "Complete get_integration result including id, actionCount, actionsTruncated and all action definitions. Optional only when explicit same-key read is used.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": false,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\"}"
+        },
+        {
+          "slug": "expectedSourceSlugs",
+          "label": "Reviewed complete Early Test inventory",
+          "description": "Full independently reviewed list of Early Test source action slugs; must exactly match the complete source snapshot. Not a selection of actions.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"string\"}}"
+        },
+        {
+          "slug": "sourceDigests",
+          "label": "Independent source digests",
+          "description": "Object mapping each source slug to the transferDigest copied independently from the original trusted reader response.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}"
+        },
+        {
+          "slug": "sourceVerified",
+          "label": "Source verification attested",
+          "description": "True only after independent verification of complete source content, provenance, digest copying and handoff.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": null
+        },
+        {
+          "slug": "expectedDevActions",
+          "label": "Reviewed full Dev action snapshot",
+          "description": "Full, freshly read Dev action array reviewed with the user; action rejects drift.",
+          "placeholder": null,
+          "type": "OBJECT",
+          "required": true,
+          "options": null,
+          "allowMultiSelect": null,
+          "allowMultiFile": false,
+          "maxLength": null,
+          "jsonSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"
+        },
+        {
+          "slug": "allowSameKeySourceRead",
+          "label": "Allow same-key source read",
+          "description": "Explicit opt-in to a same-key source read if permissions and scope were independently verified.",
+          "placeholder": null,
+          "type": "BOOLEAN",
+          "required": false,
           "options": null,
           "allowMultiSelect": null,
           "allowMultiFile": false,
@@ -405,7 +1082,7 @@
     {
       "slug": "get_integration",
       "name": "Get integration details",
-      "description": "Reads Dev or Staging integration metadata, nested action definitions, and complete stored action code without credentials.",
+      "description": "Reads accessible integration metadata and bounded action definitions using the configured API key without returning credentials. Inspect transfer completeness indicators; independently verify full upstream content.",
       "activeLabel": "Reading integration details",
       "doneLabel": "Read integration details",
       "failedLabel": "Failed to read integration details",
@@ -416,7 +1093,7 @@
         {
           "slug": "integrationId",
           "label": "Integration ID",
-          "description": "UUID of the Dev or Staging integration to inspect. Use an ID from the integration catalog.",
+          "description": "UUID of the in-scope integration to inspect, in any authorized environment.",
           "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
           "type": "TEXT",
           "required": true,
@@ -431,7 +1108,7 @@
     {
       "slug": "get_action",
       "name": "Get action details",
-      "description": "Reads one action by ID or safe slug from a Dev or Staging integration, including its complete stored JavaScript code and input definitions.",
+      "description": "Reads one accessible action by ID or safe slug, including stored code and bounded input definitions. Inspect transfer completeness indicators; independently verify full upstream content.",
       "activeLabel": "Reading action details",
       "doneLabel": "Read action details",
       "failedLabel": "Failed to read action details",
@@ -442,7 +1119,7 @@
         {
           "slug": "integrationId",
           "label": "Integration ID",
-          "description": "UUID of the Dev or Staging integration containing the action. Use an ID from the integration catalog.",
+          "description": "UUID of the in-scope integration containing the action, in any authorized environment.",
           "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
           "type": "TEXT",
           "required": true,
@@ -483,7 +1160,7 @@
     {
       "slug": "get_agent",
       "name": "Get agent details",
-      "description": "Reads the current published agent configuration, or its draft when it has never been published, by agent UUID. The documented Agent API has no workspace-wide list_agents endpoint.",
+      "description": "Reads an agent by UUID using the default Agent GET: documented behavior returns published when present, otherwise draft. It projects and bounds fields, cannot provide a full draft snapshot, and does not prove which version was tested. No workspace-wide list_agents endpoint is documented.",
       "activeLabel": "Reading agent details",
       "doneLabel": "Read agent details",
       "failedLabel": "Failed to read agent details",
@@ -600,7 +1277,7 @@
     {
       "slug": "get_skill_file",
       "name": "Get skill file",
-      "description": "Reads one Knowledge Retention skill's UTF-8 file by a validated relative path. Contents are limited to Langdock's documented 512 KB file bound.",
+      "description": "Reads one Knowledge Retention skill's supported UTF-8 file, including .sql, by a validated relative path. Contents are limited to Langdock's documented 512 KB file bound.",
       "activeLabel": "Reading skill file",
       "doneLabel": "Read skill file",
       "failedLabel": "Failed to read skill file",

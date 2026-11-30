@@ -1,7 +1,7 @@
 {
   "slug": "verify_helpers",
   "name": "Verify helpers",
-  "description": "Fetches a fresh integration and verifies KnowledgeRetentionUtils helper consistency, action coverage, action slugs, and sandbox restrictions.",
+  "description": "Checks helper consistency, action slugs, and sandbox restrictions for returned non-admin actions. Does not verify expected action inventory or release success; establish inventory and release checks independently.",
   "activeLabel": "Verifying helpers",
   "doneLabel": "Verified helpers",
   "failedLabel": "Failed to verify helpers",

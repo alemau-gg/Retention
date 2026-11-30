@@ -9,7 +9,7 @@
     {
       "slug": "apiKey",
       "label": "API key",
-      "description": "Need an API key? Create one in Workspace Settings > Products > API and enable the Integrations API scope. See [Langdock API key best practices](https://docs.langdock.com/en/admin/ai-adoption-and-rollout/best-practices/api-key-best-practices).",
+      "description": "Create an API key in Workspace Settings > Products > API with the needed Integrations API and Agents API scopes. Agent GET also requires access to the agent; draft GET, update and publish require edit access. Verify the key, agent sharing and permissions for each workspace. See [API key best practices](https://docs.langdock.com/en/admin/ai-adoption-and-rollout/best-practices/api-key-best-practices).",
       "placeholder": null,
       "type": "PASSWORD",
       "required": true,
@@ -20,6 +20,69 @@
       "label": "Base URL",
       "description": "Optional Langdock API base URL. Leave blank for https://api.langdock.com or use https://<deployment-url>/api/public for a dedicated deployment.",
       "placeholder": "https://api.langdock.com",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "devIntegrationId",
+      "label": "Trusted Dev integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "etsIntegrationId",
+      "label": "Trusted Early Test integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "productionIntegrationId",
+      "label": "Trusted Production integration ID",
+      "description": "Administrator-configured environment binding; all three integration IDs must be valid and distinct for action promotion, reset and Dev update. Verify workspace identity independently. UUID only.",
+      "placeholder": null,
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 36
+    },
+    {
+      "slug": "agentEnvironmentBindings",
+      "label": "Trusted agent environment bindings",
+      "description": "JSON object with nonempty Dev, Early Test Series and Production arrays of unique UUIDs. Required for agent inspection, preparation and publication. An administrator must independently verify every workspace and binding.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "skillEnvironmentBindings",
+      "label": "Trusted skill environment bindings",
+      "description": "JSON object with Dev, Early Test Series and Production arrays of unique UUIDs. Required for skill transfer; source and target must be included in their environments. An administrator must independently verify every workspace and binding.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "agentSharedIntegrationBindings",
+      "label": "Trusted shared integration bindings",
+      "description": "Legacy configuration retained for compatibility; the revised agent promotion action does not check this binding. Independently validate mapped target action IDs, integration scope and connections.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": null
+    },
+    {
+      "slug": "skillIntegrationEnvironmentBindings",
+      "label": "Trusted skill integration bindings",
+      "description": "Required JSON object with disjoint integration UUID arrays keyed Dev, Early Test Series, Production and Shared. Verify each workspace and mapping independently.",
+      "placeholder": "JSON: environment names mapped to UUID arrays",
       "type": "TEXT",
       "required": false,
       "maxLength": null

@@ -6,9 +6,9 @@ description: >-
   Retention agent. Use whenever an administrator reports a failed interview,
   tool call, integration error, unexpected nextAction, or incorrect agent
   behavior. Classify prompt/skill versus backend-action failures, require the
-  action and verbatim error for tool failures, inspect live action code through
-  Get Integration, trace the exact failing paths and API calls, and propose a
-  fix or operational remedy without guessing.
+  action and verbatim error for tool failures, inspect authorized live action
+  code through an available read action, trace the exact failing paths and API
+  calls, and propose a fix or operational remedy without guessing.
 ---
 
 # Debug Agent
@@ -34,8 +34,8 @@ First understand what failed and classify it:
 
 | Class | Typical signs | First path |
 |---|---|---|
-| Prompt-related | The agent ignored an instruction, used the wrong wording, or took the wrong conversational turn while tools and backend state were correct | Read the live interview system prompt and suggest a precise prompt update |
-| Skill-related | The agent used the wrong interview, discovery, reporting, or document-generation method | Read the relevant live KR skill and prompt context; suggest a precise skill or prompt update |
+| Prompt-related | The agent ignored an instruction, used the wrong wording, or took the wrong conversational turn while tools and backend state were correct | Read the authorized, verified runtime interview prompt and suggest a precise prompt update |
+| Skill-related | The agent used the wrong interview, discovery, reporting, or document-generation method | Read the authorized, verified runtime KR skill and prompt context; suggest a precise skill or prompt update |
 | Tool/backend-related | An action failed, an API returned an error, a tool produced an unexpected state, or an action returned the wrong result | Follow the mandatory tool-error intake below |
 | Unclear or mixed | The report does not establish whether the model, skill, or action caused it | Ask targeted questions; do not inspect or edit code yet |
 
@@ -46,12 +46,25 @@ state and the relevant live source have been read.
 For prompt- or skill-related reports:
 
 1. Restate the observed behavior and the expected behavior.
-2. Read the current live prompt and/or KR skill before recommending wording.
-3. Identify whether the correction belongs in the prompt, the skill, or both,
+2. Identify the KR artifact and Dev, ETS or Prod environment. Read the current
+   prompt and/or KR skill only when the read capability and connection support
+   that environment and are authorized for the identified KR artifact. Do not
+   inspect unrelated resources or bypass denied access.
+3. Establish whether the returned prompt or skill is the runtime/published
+   version or a draft before treating it as runtime evidence. The ordinary
+   `get_agent` uses the documented default GET: published if one exists,
+   otherwise draft. It does not expose a selector or prove which version was
+   tested, and it projects and bounds fields. If version, completeness, or access
+   is unknown, say so and obtain authorized evidence or request redacted material;
+   do not present a draft as the active prompt or guess a fix. The regular Dev
+   Langdock **Get agent** action also exposes no draft-version selector; it does
+   not independently verify the current unpublished draft. Obtain a permitted
+   version-aware read or a human-inspected draft before asserting draft behavior.
+4. Identify whether the correction belongs in the prompt, the skill, or both,
    then identify the exact rule, omission, or ambiguity that could produce the
    behavior.
-4. Suggest the smallest prompt update, skill update, or both.
-5. Explain what each update would change and what it would not change.
+5. Suggest the smallest prompt update, skill update, or both.
+6. Explain what each update would change and what it would not change.
 
 Do not describe a prompt or skill issue as an integration-code bug without
 evidence from the runtime result.
@@ -65,19 +78,22 @@ ask for both of these before investigating the code**:
    not merely “the backend” or “the integration”.
 2. **What is the exact error message text?** Ask the administrator to paste it
    verbatim, including the HTTP status, response body, `failureMessage`, or
-   stack trace when shown.
+   stack trace when shown, after redacting secrets and personal data. Preserve
+   the remaining text and status unchanged and mark where redactions were made.
 
 Use this request for every tool-error intake. If the administrator already
 included both items, repeat them back and ask them to confirm that the action
-identifier and error text are exact; a paraphrase is not a substitute for the
-verbatim message.
+identifier and error text are exact apart from marked secret and personal-data
+redactions; a paraphrase is not a substitute for the remaining verbatim text.
 
 > Please provide the exact action name or slug that generated the error and
-> paste the complete error message verbatim. If available, also include the
-> redacted action inputs, environment (Dev or Staging), timestamp, and run
-> ID. Do not include credentials, access tokens, or other secrets.
+> paste the error message verbatim after redacting secrets and personal data.
+> Mark each redaction and leave the remaining text and HTTP status unchanged.
+> If available, also include redacted action inputs, environment (Dev, Early
+> Test Series, or Prod), timestamp, and run ID. Never share credentials or
+> access tokens.
 
-Do not invoke Get Integration, infer an action from the wording of the error,
+Do not invoke a source-read action, infer an action from the wording of the error,
 or recommend a code fix until the action and verbatim error are supplied and
 confirmed. Additional context is useful, but it does not replace either
 mandatory item.
@@ -87,25 +103,41 @@ mandatory item.
 After the mandatory intake is complete:
 
 1. Confirm that the reported system is the BASF Knowledge Retention use case.
-2. Confirm whether the report concerns Dev or Staging. Never request, read, or
-   infer a Prod integration ID. If the failure is from Prod, explain that the
-   agent cannot inspect Prod and ask the human owner for a redacted live
-   action source and logs, or ask them to reproduce it in Dev/Staging.
-3. Invoke the separate standard Langdock **Get Integration** action for the
-   Knowledge Retention Backend. Use the reported action slug/name to identify
-   the exact action and request its complete stored code, not a summary.
-4. Read the complete returned action code carefully. Also read its manifest
-   input definition and any coupled `get_runtime_state` code or sibling action
-   that the returned logic directly relies on.
-5. Record which live artifact was read and keep its code as the source of
-   truth for this diagnosis.
+2. Identify whether the report concerns Dev, Early Test Series (ETS; formerly
+   Staging), or the separate Prod agent. ETS and Prod are in the production
+   workspace; workspace membership alone does not establish access to either.
+   Inspect only identified, authorized KR artifacts. Do not enumerate or inspect
+   unrelated production resources or assume a production-connected reader.
+3. If an appropriate read action is available, supported for that environment,
+   and authorized, use it to inspect the exact KR integration and reported
+   action. The repository's Coding Tools manifest includes `get_integration`
+   (by integration UUID) and `get_action` (by integration UUID and exactly one
+   of action UUID or safe slug). A separate standard Langdock read action may
+   also be available. Check the actual connection, action assignment, scope and
+   documented environment restrictions; repository source does not prove live
+   access. Identify the KR artifact and environment before supplying IDs.
+4. Read the complete returned action code carefully. Also read its input
+   definitions and any coupled `get_runtime_state` code or sibling action that
+   the returned logic directly relies on. For each relevant custom-reader action
+   object, require `transferComplete === true`; false or missing means stop.
+   Separately verify the integration and action identities and, when using
+   `get_integration`, check that `actionsTruncated === false` and the required
+   actions are present. `inputFieldsTruncated === false` alone is insufficient:
+   absent upstream fields may become an empty array, and individual fields or
+   options may be clipped without that flag. Even `transferComplete === true`
+   only reports no known clipping in the fields checked by the reader; it is
+   not independent proof of upstream or handoff completeness. A null, missing,
+   truncated, or otherwise incomplete source or contract is not proof of the
+   complete live artifact; obtain a complete authorized read before asserting
+   that path was verified.
+5. Record which live artifact was read, its environment and read time, and keep
+   its code as the source of truth for this diagnosis.
 
-The package's custom `Coding Tools` integration intentionally contains only
-the five development actions and does not contain generic `get_integration`.
-Use the standard Langdock Get Integration action available to the admin agent.
-If no live Get Integration capability is available, stop and state that the
-exact code path cannot be verified; do not reconstruct it from memory or an
-old local copy.
+If the necessary read is unavailable, unsupported, denied, incomplete, or not
+clearly authorized, stop rather than bypassing the boundary. Explain what
+could not be verified and ask the human owner for redacted source and logs, or
+a reproduction in an accessible environment. A local repository copy may
+provide context but is not evidence of the current live source.
 
 ## Step 4: trace the failure precisely
 
@@ -167,6 +199,8 @@ Then provide the evidence-backed trace:
 - competing causes that remain possible;
 - confidence and unknowns.
 
+Some coding-tools readers and `update_action` suppress provider bodies and transport details to avoid exposing secrets. Report the visible status or sanitized message as supplied; do not invent a missing provider body. If the evidence is insufficient, request appropriately redacted logs from an authorized human. A failed or uncertain write can have changed state: inspect the target before any retry.
+
 Separate a provider's reported error from an error generated by the action
 itself. A message such as “Failed to get integration (429)” is not proof that
 the API endpoint is wrong; it may be the action's wrapper around a rate limit.
@@ -181,7 +215,7 @@ the default when the evidence points to an operational condition.
 | Prompt or skill rule caused the behavior | Suggest an exact prompt or skill update. Do not edit without explicit confirmation. |
 | Invalid or missing input, malformed ID, or contract mismatch | Explain the required input or provider contract and recommend correcting the caller/input first. |
 | `401` / `403` | Check the connection, API key, permission, scope, or environment assignment. Do not weaken authorization checks as a first response. |
-| `404` | Verify the resource ID, path, tenant, and Dev/Staging environment. Do not assume the resource should exist. |
+| `404` | Verify the resource ID, path, tenant, and Dev/ETS/Prod environment. Do not assume the resource should exist. |
 | `409` or state/concurrency conflict | Re-read current state and follow the state machine's conflict path; do not blindly retry a write. |
 | `429` / rate limit | Treat it as a transient capacity limit first. Explain the retry timing or `Retry-After` value if present and recommend trying again later or reducing request frequency. Only propose code changes if the existing retry behavior is demonstrably incorrect. |
 | `5xx`, timeout, or provider/network failure | Treat it as an external or transient failure first. Recommend a controlled retry and escalation if it persists, with a code change only when the trace shows a local defect. |
@@ -189,9 +223,22 @@ the default when the evidence points to an operational condition.
 | Evidence is insufficient | State exactly what is missing and request it. Do not offer a speculative patch as the likely fix. |
 
 For a proposed integration-code fix, hand off to
-`knowledge-retention-contributing` and follow its live-read, confirmation,
-Dev-only, helper-sync, verification, and human-testing gates. The Debug Agent
-does not bypass those rules.
+`knowledge-retention-contributing` and follow its fresh-read, explicit edit
+confirmation, authorized Dev-only change, helper-sync and verification rules.
+Give the human an exact Dev test handoff and wait for satisfactory human Dev
+testing. Separately, an ETS promotion requires a reviewed target diff and
+explicit ETS confirmation; Prod requires human ETS acceptance and a new,
+independent explicit Prod confirmation. A read or edit approval is not a
+promotion approval, and neither promotion confirmation implies the other.
+
+Never automatically recommend or approve legacy promotion or revert actions:
+inspect their actual current code, source/target identities, permissions,
+complete payloads, settings and target differences first. Older mirror actions
+can delete ETS-only or Dev-only actions respectively and can leave partial
+mutations after errors. Preserve target-only resources unless separately
+authorized to delete; fail closed if safe behavior, complete transfer, target
+preservation or verification cannot be established. Report partial changes and
+unknowns, not success. The Debug Agent does not bypass these rules.
 
 After diagnosis, give the human a concrete test handoff. Name the action,
 inputs, expected result, and relevant edge cases they should test. Do not claim
