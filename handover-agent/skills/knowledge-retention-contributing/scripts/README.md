@@ -15,6 +15,8 @@ data.input = {
 }
 ```
 
+For a separately authorized repository-only analysis, supply each Backend `actions/<slug>/latest/code.js` as `actions[slug]` from `repackaged-integrations/latest/state-machine/`. The package root manifest is metadata-only: build the input `manifest` object in memory with its `authFields` and an `actions` array containing every `actions/<slug>/latest/action_manifest.json`; use the package `authTest.js` if checking it. Do not write a second manifest or source copy to the repository. This static analysis is not a live verification.
+
 Both scripts require the **full** known action set (see `REQUIRED_ACTION_SLUGS` inside each file). A partial fetch cannot succeed. If you add or remove a backend action, update that list in both scripts.
 
 `admin_describe_schema`, `admin_query_records`, and `admin_bulk_writeback` are the separate Knowledge Retention Admin integration. They are not part of `REQUIRED_ACTION_SLUGS`. The employee interview never calls them.

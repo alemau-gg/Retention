@@ -32,6 +32,10 @@ Read these before acting, then follow the routing table:
 | Promotion or revert | Environment contract gates and action reference |
 | Behavioral change | Scope/regression ownership, invariants, and regression matrix |
 
+## Repository package layout
+
+`repackaged-integrations/latest/` is the only maintained integration source. Each package has a metadata-only root `manifest.json` and `actions/<slug>/latest/{code.js,action_manifest.json}`; state-machine and coding-tools also contain `authTest.js`. This repository layout does not replace live reads or approvals. See `repackaged-integrations/README.md` for upload preparation and its unverified importer limitation.
+
 ## Non-negotiable rules
 
 - **Dev first:** ordinary edits, helper synchronization, and verification target
